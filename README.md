@@ -1,6 +1,16 @@
 # SpendFlow
 
-Plataforma SaaS de compras, gastos, aprobaciones y presupuestos. La documentación está en [docs](docs/PRODUCT_SPEC.md) y las reglas de desarrollo en [AGENTS.md](AGENTS.md).
+SaaS multiempresa para pedir compras, justificar gastos, aprobarlos por pasos y controlar el presupuesto de cada equipo.
+
+- **Aislamiento entre empresas** con Row-Level Security de PostgreSQL, comprobado con pruebas.
+- **Permisos por rol** más permisos de finanzas que se conceden a personas concretas.
+- **Interfaz adaptable**, del móvil al escritorio, para empleados, responsables, finanzas y administración.
+
+**Stack:** React, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, NestJS, Prisma y PostgreSQL.
+
+**Estado:** en desarrollo. La base del backend y la interfaz están hechas; la interfaz usa todavía datos de ejemplo en memoria. El plan está en la [hoja de ruta](docs/ROADMAP.md).
+
+La documentación está en [docs](docs/PRODUCT_SPEC.md) y las reglas de desarrollo en [AGENTS.md](AGENTS.md).
 
 ## Requisitos
 
@@ -16,7 +26,7 @@ pnpm generate     # cliente Prisma y tipos de la API
 pnpm dev
 ```
 
-- Web: http://localhost:5175
+- Web: http://localhost:5175. La barra superior permite cambiar de perfil
 - Swagger: http://localhost:3000/api/docs
 
 ## Variables de entorno

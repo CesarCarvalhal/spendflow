@@ -2,7 +2,7 @@
 
 SaaS multiempresa de compras, gastos, aprobaciones y presupuestos. Monorepo pnpm: `apps/api` (NestJS, Prisma, PostgreSQL), `apps/web` (React, Vite) y `packages/shared`.
 
-**Estado: fase 0 implementada.** No empieces una fase de [ROADMAP](docs/ROADMAP.md) sin que el usuario lo pida.
+**Estado: fases 0 y 1 implementadas.** La web usa datos ficticios (`apps/web/src/mocks`) hasta que cada fase conecte su parte con la API. No empieces una fase de [ROADMAP](docs/ROADMAP.md) sin que el usuario lo pida.
 
 ## Qué leer
 
@@ -54,7 +54,9 @@ Si el código y la documentación se contradicen, avisa; no elijas en silencio. 
 
 ### Web
 - Datos del servidor con TanStack Query, sin copiarlos a estado local.
-- Tipos de la API generados, nunca escritos a mano.
+- Tipos de la API generados. `lib/api/types.ts` describe a mano lo que la API aún no ofrece; cada fase sustituye los suyos.
+- Los componentes piden datos con los hooks de `lib/api/hooks.ts`. Nada fuera de ese archivo importa `mocks/`.
+- Textos de estados y roles en `lib/labels.ts`; dinero y fechas con `lib/format.ts`.
 - React Hook Form y Zod en formularios. Filtros en la URL.
 - Una funcionalidad no importa de otra.
 - Cada vista contempla carga, vacío, error y sin permiso.

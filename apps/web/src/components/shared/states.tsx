@@ -1,0 +1,80 @@
+import type { UseQueryResult } from '@tanstack/react-query';
+import { CircleAlert, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+
+export function EmptyState({
+  icon: Icon,
+  title,
+  description,
+  action,
+  wholePage = false,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description?: string;
+  action?: ReactNode;
+  /** The state replaces the page, so its title is the page heading. */
+  wholePage?: boolean;
+}) {
+  const Title = wholePage ? 'h1' : 'p';
+  return (
+    <div className="flex flex-col items-center px-6 py-12 text-center">
+      <span className="mb-4 flex size-10 items-center justify-center rounded-lg border bg-background">
+        <Icon aria-hidden className="size-5 text-muted-foreground" />
+      </span>
+      {wholePage && <title>{`${title} · SpendFlow`}</title>}
+      <Title className="text-sm font-medium">{title}</Title>
+      {description && (
+        <p className="mt-1 max-w-sm text-sm text-pretty text-muted-foreground">{description}</p>
+      )}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+export function ErrorState({ onRetry }: { onRetry?: () => void }) {
+  return (
+    <div role="alert">
+      <EmptyState
+        icon={CircleAlert}
+        title="No hemos podido cargar esta información"
+        description="Comprueba tu conexión e inténtalo de nuevo."
+        action={
+          onRetry && (
+            <Button variant="outline" onClick={onRetry}>
+              Reintentar
+            </Button>
+          )
+        }
+      />
+    </div>
+  );
+}
+
+export function LoadingRows({ rows = 4 }: { rows?: number }) {
+  return (
+    <div role="status" className="space-y-3 p-5">
+      <span className="sr-only">Cargando…</span>
+      {Array.from({ length: rows }, (_, index) => (
+        <Skeleton key={index} className="h-9 w-full" />
+      ))}
+    </div>
+  );
+}
+
+/** Loading and error states for a query, so pages only describe the data. */
+export function QueryState<T>({
+  query,
+  loading = <LoadingRows />,
+  children,
+}: {
+  query: Pick<UseQueryResult<T>, 'data' | 'isError' | 'refetch'>;
+  loading?: ReactNode;
+  children: (data: T) => ReactNode;
+}) {
+  if (query.data !== undefined) return children(query.data);
+  if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />;
+  return loading;
+}

@@ -44,6 +44,8 @@ Aprobadas el 26-12-2026 **[D-8]**:
 | `@prisma/adapter-pg` | Conexión de Prisma 7 con PostgreSQL; incluye `pg` | — |
 | `cookie-parser` | Leer la cookie de sesión | Leerla a mano |
 
+shadcn/ui, que sí está en el plan, añade `radix-ui`, `lucide-react`, `class-variance-authority`, `cn`, `tw-animate-css`, `shadcn` (estilos) y la fuente Geist.
+
 Las contraseñas usan `scrypt`, incluido en Node: no añade dependencias.
 
 ## Estructura de carpetas
@@ -76,8 +78,10 @@ spendflow/
 │     └─ src/
 │        ├─ app/               # rutas, proveedores, layout
 │        ├─ components/ui/     # shadcn/ui
-│        ├─ features/          # auth, requests, approvals, budgets, admin, demo
-│        └─ lib/               # cliente API, formato de dinero y fechas
+│        ├─ components/shared/ # piezas propias: estados, listas, barras
+│        ├─ features/          # overview, requests, budgets, team, settings
+│        ├─ lib/               # hooks de datos, formato, textos
+│        └─ mocks/             # datos ficticios; desaparece al conectar la API
 ├─ packages/
 │  └─ shared/                  # enums, permisos por rol, campos personalizados
 ├─ e2e/                        # Playwright
@@ -222,6 +226,7 @@ Cada visitante obtiene una empresa ficticia nueva con datos de ejemplo. Entre vi
 
 ## Frontend
 
+- **Datos ficticios (temporal):** `lib/api/hooks.ts` es la única puerta a los datos. Hoy llama a `mocks/server.ts`, que imita permisos, pasos y presupuesto en memoria y se reinicia al recargar. No es una referencia de las reglas: eso son WORKFLOWS y PERMISSIONS.
 - **Estado del servidor:** TanStack Query, con claves por funcionalidad. Al cambiar de usuario o cerrar sesión se vacía la caché.
 - **Formularios:** React Hook Form con Zod. **Filtros y página:** en la URL.
 - **Estado global:** ninguno aparte de sesión y caché; no se añade librería.

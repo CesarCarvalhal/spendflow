@@ -30,10 +30,22 @@ También se comprobó que Prisma no detecta como diferencia el SQL manual (RLS y
 
 ## Fase 1 · Diseño e interfaz
 
+**Estado (26-12-2026):** implementada con datos ficticios. Revisados a mano los perfiles de empleado, responsable, finanzas y administración en 375, 768, 1024 y 1440 px.
+
 - Diseño visual, navegación por perfil, cabecera y las diez pantallas del plan.
 - Datos ficticios tipados, sin lógica definitiva de backend.
 
 **Hecho cuando:** los tres perfiles recorren todas las rutas en móvil y escritorio, con estados de carga, vacío y error.
+
+Queda para su fase, y la interfaz no muestra botones que aún no funcionen:
+
+| Qué falta | Fase |
+| --- | --- |
+| Acceso, invitaciones y errores reales de la API | 2 |
+| Detalle de equipo (`/team/:id`) | 2 |
+| Formulario por pasos con campos configurables y descarga de adjuntos | 3 |
+| Cerrar una compra | 5 |
+| Editar usuarios, equipos, presupuestos y configuración | 6 |
 
 ## Fase 2 · Backend y base de datos
 
