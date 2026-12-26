@@ -1,0 +1,49 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/config": {
+      "get": {
+        "operationId": "ConfigController_getConfig",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConfigDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Config"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "SpendFlow API",
+    "description": "",
+    "version": "1",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "schemas": {
+      "PublicConfigDto": {
+        "type": "object",
+        "properties": {
+          "demoMode": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "demoMode"
+        ]
+      }
+    }
+  }
+}
