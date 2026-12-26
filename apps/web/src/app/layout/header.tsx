@@ -1,4 +1,4 @@
-import { Building2, Check, ChevronsUpDown, Menu, Search } from 'lucide-react';
+import { Building2, Check, ChevronsUpDown, LogOut, Menu, Search } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { UserAvatar } from '@/components/shared/user-avatar';
@@ -8,11 +8,12 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { useSession, useSwitchOrganization } from '@/lib/api/hooks';
+import { useLogout, useSession, useSwitchOrganization } from '@/lib/api/hooks';
 import { ROLE_LABELS } from '@/lib/labels';
 import { Breadcrumbs } from './breadcrumbs';
 import { Notifications } from './notifications';
@@ -47,7 +48,6 @@ function SearchBox() {
 function OrganizationMenu() {
   const { organization, organizations } = useSession();
   const switchOrganization = useSwitchOrganization();
-  const navigate = useNavigate();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -63,7 +63,7 @@ function OrganizationMenu() {
           <DropdownMenuItem
             key={id}
             disabled={id === organization.id}
-            onSelect={() => switchOrganization.mutate(id, { onSuccess: () => void navigate('/') })}
+            onSelect={() => switchOrganization.mutate(id)}
           >
             <span className="flex-1 truncate">{name}</span>
             {id === organization.id && <Check aria-label="Empresa actual" />}
@@ -76,6 +76,7 @@ function OrganizationMenu() {
 
 function UserMenu() {
   const { user, role } = useSession();
+  const logout = useLogout();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -90,6 +91,11 @@ function UserMenu() {
           <span className="block truncate font-normal">{user.email}</span>
           <span className="block font-normal">{ROLE_LABELS[role]}</span>
         </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem disabled={logout.isPending} onSelect={() => logout.mutate()}>
+          <LogOut aria-hidden />
+          Cerrar sesión
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

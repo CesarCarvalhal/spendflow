@@ -1,12 +1,13 @@
-import { FileSearch } from 'lucide-react';
-import { Link, useParams } from 'react-router';
+import { FileSearch, Users } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router';
 import { PageHeader } from '@/components/shared/page-header';
-import { EmptyState, LoadingRows } from '@/components/shared/states';
+import { DetailState, EmptyState } from '@/components/shared/states';
 import { Button } from '@/components/ui/button';
-import { useRequest } from '@/lib/api/hooks';
-import type { RequestType } from '@/lib/api/types';
+import { useRequest, useSession } from '@/lib/api/hooks';
+import type { RequestDetail, RequestType } from '@/lib/api/types';
 import { formatRequestNumber } from '@/lib/format';
-import { RequestForm } from './request-form';
+import { type FormLocationState, RequestForm } from './request-form';
 
 const COPY = {
   PURCHASE: {
@@ -19,20 +20,30 @@ const COPY = {
   },
 };
 
-export function NewRequestPage({ type }: { type: RequestType }) {
+export function NewRequestPage({ type: initialType }: { type: RequestType }) {
+  const [type, setType] = useState(initialType);
+  const { teams } = useSession();
+  if (teams.length === 0) {
+    return (
+      <EmptyState
+        icon={Users}
+        wholePage
+        title="Todavía no perteneces a ningún equipo"
+        description="Cada solicitud va a cargo de un equipo. Pide a quien administra tu empresa que te añada a uno."
+      />
+    );
+  }
   return (
     <>
       <PageHeader {...COPY[type]} />
-      <RequestForm key={type} type={type} request={null} />
+      <RequestForm type={type} onTypeChange={setType} request={null} />
     </>
   );
 }
 
-export function EditRequestPage() {
-  const { id = '' } = useParams();
-  const { data: request, isPending } = useRequest(id);
-  if (isPending) return <LoadingRows rows={6} />;
-  if (!request?.allowedActions.includes('edit')) {
+function EditRequest({ request }: { request: RequestDetail }) {
+  const { state } = useLocation() as { state: FormLocationState | null };
+  if (!request.allowedActions.includes('edit')) {
     return (
       <EmptyState
         icon={FileSearch}
@@ -41,7 +52,7 @@ export function EditRequestPage() {
         description="Solo quien la creó puede cambiarla, mientras sea un borrador o esté devuelta."
         action={
           <Button asChild variant="outline">
-            <Link to="/requests">Ver solicitudes</Link>
+            <Link to={`/requests/${request.id}`}>Ver la solicitud</Link>
           </Button>
         }
       />
@@ -50,7 +61,21 @@ export function EditRequestPage() {
   return (
     <>
       <PageHeader title={request.title} description={formatRequestNumber(request.number)} />
-      <RequestForm type={request.type} request={request} />
+      <RequestForm type={request.type} request={request} initialStep={state?.step ?? 1} />
     </>
+  );
+}
+
+export function EditRequestPage() {
+  const { id = '' } = useParams();
+  return (
+    <DetailState
+      query={useRequest(id)}
+      icon={FileSearch}
+      title="No encontramos esta solicitud"
+      back={{ to: '/requests', label: 'Ver solicitudes' }}
+    >
+      {(request) => <EditRequest key={request.id} request={request} />}
+    </DetailState>
   );
 }

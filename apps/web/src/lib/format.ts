@@ -22,7 +22,6 @@ const dateTime = new Intl.DateTimeFormat(LOCALE, {
   hour: '2-digit',
   minute: '2-digit',
 });
-const monthName = new Intl.DateTimeFormat(LOCALE, { month: 'short' });
 
 /** `null` is a draft without an amount yet. */
 export const formatMoney = (minor: number | null): string =>
@@ -36,7 +35,6 @@ const parseDate = (date: string): Date => new Date(date.length === 10 ? `${date}
 export const formatDate = (date: string | null): string =>
   date ? shortDate.format(parseDate(date)) : '—';
 export const formatDateTime = (date: string): string => dateTime.format(parseDate(date));
-export const formatMonth = (date: string): string => monthName.format(parseDate(date));
 
 export const formatRequestNumber = (number: number): string => `SF-${number}`;
 
@@ -53,6 +51,17 @@ export function parseMoney(text: string): number | null {
     : compact;
   return /^\d+(\.\d{1,2})?$/.test(normalized) ? Math.round(Number(normalized) * 100) : null;
 }
+
+/** The same notation for any number: "1.000" is a thousand. */
+export function parseNumber(text: string): number {
+  const compact = text.replace(/\s/g, '');
+  const hasGroups = /^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(compact);
+  const normalized = (hasGroups ? compact.replaceAll('.', '') : compact).replace(',', '.');
+  return /^-?\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : Number.NaN;
+}
+
+export const formatNumber = (value: number): string =>
+  value.toLocaleString(LOCALE, { maximumFractionDigits: 20, useGrouping: 'always' });
 
 export const toMoneyInput = (minor: number | null): string =>
   minor === null ? '' : (minor / 100).toFixed(2).replace('.', ',');

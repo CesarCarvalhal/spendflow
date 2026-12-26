@@ -9,8 +9,9 @@ test('demo mode is off by default', () => {
 
 test('production has no defaults for its own addresses', () => {
   const APP_URL = 'https://app.example.com';
-  expect(() => loadEnv({ NODE_ENV: 'production' })).toThrow('DATABASE_URL, APP_URL');
-  expect(loadEnv({ NODE_ENV: 'production', DATABASE_URL, APP_URL })).toMatchObject({
+  const UPLOADS_DIR = '/data/uploads';
+  expect(() => loadEnv({ NODE_ENV: 'production' })).toThrow('DATABASE_URL, APP_URL, UPLOADS_DIR');
+  expect(loadEnv({ NODE_ENV: 'production', DATABASE_URL, APP_URL, UPLOADS_DIR })).toMatchObject({
     DATABASE_URL,
     APP_URL,
   });

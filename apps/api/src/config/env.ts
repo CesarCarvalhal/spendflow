@@ -1,9 +1,10 @@
 import { plainToInstance, Transform } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsUrl, Max, Min, validateSync } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsUrl, Max, Min, validateSync } from 'class-validator';
 
 const DEV_DEFAULTS = {
   DATABASE_URL: 'postgresql://spendflow_app:app@localhost:5432/spendflow',
   APP_URL: 'http://localhost:5175',
+  UPLOADS_DIR: 'uploads',
 };
 
 export class Env {
@@ -23,6 +24,10 @@ export class Env {
   @IsUrl({ protocols: ['https', 'http'], require_protocol: true, require_tld: false })
   APP_URL!: string;
 
+  /** Folder for attachments. In production it must be on a persistent disk. */
+  @IsNotEmpty()
+  UPLOADS_DIR!: string;
+
   @Transform(({ value }: { value: unknown }) =>
     value === 'true' ? true : value === 'false' ? false : value,
   )
@@ -36,6 +41,7 @@ export function loadEnv(source: NodeJS.ProcessEnv): Env {
   if (env.NODE_ENV !== 'production') {
     env.DATABASE_URL ??= DEV_DEFAULTS.DATABASE_URL;
     env.APP_URL ??= DEV_DEFAULTS.APP_URL;
+    env.UPLOADS_DIR ??= DEV_DEFAULTS.UPLOADS_DIR;
   }
 
   const errors = validateSync(env);

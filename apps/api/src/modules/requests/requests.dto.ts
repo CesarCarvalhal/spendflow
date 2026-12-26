@@ -1,6 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsISO8601, IsOptional, IsUUID, Matches } from 'class-validator';
-import { IsSearch, RefDto, ToBoolean } from '../../common/dto.js';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsISO8601,
+  IsObject,
+  IsOptional,
+  IsUUID,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
+import { CanBeMissing, IsLine, IsSearch, IsText, RefDto, ToBoolean } from '../../common/dto.js';
 import { PageQuery } from '../../common/pagination.js';
 import {
   RequestStatus,
@@ -9,6 +20,9 @@ import {
   StepStatus,
   StepType,
 } from '../../generated/prisma/enums.js';
+import { BudgetImpactDto } from '../budgets/budgets.dto.js';
+import { FormFieldDto } from '../settings/form-field.dto.js';
+import { REQUEST_ACTIONS, type RequestAction } from './request-access.js';
 
 const SORTS = ['createdAt', '-createdAt', 'amountMinor', '-amountMinor'] as const;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -66,6 +80,110 @@ export class RequestsQuery extends PageQuery {
   @IsOptional()
   @IsIn(SORTS)
   sort: (typeof SORTS)[number] = '-createdAt';
+}
+
+/** Every field but `type` can change while the request is a draft or was returned. */
+class RequestFieldsDto {
+  @ApiProperty({ type: String, required: false, nullable: true })
+  @IsOptional()
+  @IsText(2000)
+  description?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  @IsOptional()
+  @IsLine(120)
+  supplier?: string | null;
+
+  @ApiProperty({ type: Number, required: false, nullable: true, example: 120_000 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(10_000_000_000_000)
+  amountMinor?: number | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    required: false,
+    nullable: true,
+    description: 'Expected in purchases, real in expenses.',
+  })
+  @IsOptional()
+  @Matches(DAY)
+  @IsISO8601({ strict: true })
+  spendDate?: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    required: false,
+    nullable: true,
+    description: 'Approved purchase that this expense pays for.',
+  })
+  @IsOptional()
+  @IsUUID()
+  purchaseId?: string | null;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: true,
+    description: 'Answers to the custom fields, by key. Replaces all the previous ones.',
+  })
+  @CanBeMissing()
+  @IsObject()
+  customValues?: Record<string, unknown>;
+}
+
+export class CreateRequestDto extends RequestFieldsDto {
+  @ApiProperty({ enum: RequestType, enumName: 'RequestType' })
+  @IsIn(Object.values(RequestType))
+  type!: RequestType;
+
+  @ApiProperty()
+  @IsLine(120)
+  title!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  teamId!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  categoryId!: string;
+}
+
+export class RequestVersionDto {
+  @ApiProperty({ description: 'The one the person was looking at.' })
+  @IsInt()
+  version!: number;
+}
+
+export class UpdateRequestDto extends RequestFieldsDto {
+  @ApiProperty({ description: 'The one the person was looking at.' })
+  @IsInt()
+  version!: number;
+
+  @ApiPropertyOptional()
+  @CanBeMissing()
+  @IsLine(120)
+  title?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @CanBeMissing()
+  @IsUUID()
+  teamId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @CanBeMissing()
+  @IsUUID()
+  categoryId?: string;
+}
+
+export class UploadAttachmentDto {
+  @ApiPropertyOptional({ description: 'Key of the `FILE` field it answers.' })
+  @CanBeMissing()
+  @IsLine(80)
+  fieldKey?: string;
 }
 
 class CurrentStepDto {
@@ -140,7 +258,7 @@ class RequestStepDto extends CurrentStepDto {
   decidedAt!: string | null;
 }
 
-class RequestAttachmentDto {
+export class RequestAttachmentDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
@@ -178,8 +296,8 @@ class RequestFormVersionDto {
   @ApiProperty()
   version!: number;
 
-  @ApiProperty({ type: [Object] })
-  fields!: object[];
+  @ApiProperty({ type: [FormFieldDto] })
+  fields!: FormFieldDto[];
 }
 
 export class RequestDetailDto extends RequestSummaryDto {
@@ -198,7 +316,7 @@ export class RequestDetailDto extends RequestSummaryDto {
   @ApiProperty()
   formVersion!: RequestFormVersionDto;
 
-  @ApiProperty({ type: Object })
+  @ApiProperty({ type: 'object', additionalProperties: true })
   customValues!: Record<string, unknown>;
 
   @ApiProperty({ type: [RequestStepDto], description: 'Steps of every round, in order.' })
@@ -213,4 +331,38 @@ export class RequestDetailDto extends RequestSummaryDto {
     description: 'Null also when the person cannot see that purchase.',
   })
   purchase!: LinkedPurchaseDto | null;
+
+  @ApiProperty({
+    type: BudgetImpactDto,
+    nullable: true,
+    description:
+      'Only while it is not resolved and has amount and date. Null also when the person cannot see that budget.',
+  })
+  budget!: BudgetImpactDto | null;
+
+  @ApiProperty({ enum: REQUEST_ACTIONS, enumName: 'RequestAction', isArray: true })
+  allowedActions!: RequestAction[];
+}
+
+export class RequestEventDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ example: 'request.returned' })
+  action!: string;
+
+  @ApiProperty({ type: RefDto, nullable: true, description: 'Null when the system did it.' })
+  actor!: RefDto | null;
+
+  @ApiProperty({ enum: RequestStatus, enumName: 'RequestStatus', nullable: true })
+  fromStatus!: RequestStatus | null;
+
+  @ApiProperty({ enum: RequestStatus, enumName: 'RequestStatus', nullable: true })
+  toStatus!: RequestStatus | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  comment!: string | null;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt!: string;
 }

@@ -16,6 +16,25 @@ export class BudgetsQuery extends PageQuery {
   on?: string;
 }
 
+export const BUDGET_STATUSES = ['SUFFICIENT', 'INSUFFICIENT', 'MISSING'] as const;
+
+export class BudgetImpactDto {
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  id!: string | null;
+
+  @ApiProperty({ description: '0 without a budget.' })
+  availableMinor!: number;
+
+  @ApiProperty({
+    description:
+      'What the request takes from the available amount: only the excess in linked expenses.',
+  })
+  neededMinor!: number;
+
+  @ApiProperty({ enum: BUDGET_STATUSES, enumName: 'BudgetStatus' })
+  status!: (typeof BUDGET_STATUSES)[number];
+}
+
 export class BudgetDto extends RefDto {
   @ApiProperty()
   team!: RefDto;

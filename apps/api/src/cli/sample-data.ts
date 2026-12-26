@@ -7,6 +7,7 @@ import type { NotificationType, RequestStatus, StepType } from '../generated/pri
 import { AccountsService } from '../modules/auth/accounts.service.js';
 import { hashPassword } from '../modules/auth/secrets.js';
 import { OrganizationService } from '../modules/organization/organization.service.js';
+import { SAMPLE_FORMS } from './sample-forms.js';
 
 /** Only for local databases: the seed command refuses to run in production. */
 export const SAMPLE_PASSWORD = 'spendflow-local';
@@ -504,45 +505,29 @@ class AcmeSeeder {
       const category = await tx.category.create({ data: { tenantId, name } });
       this.categories.set(key as CategoryKey, category.id);
     }
-    const travel = await tx.form.create({
-      data: { tenantId, requestType: 'EXPENSE', name: 'Gasto de viaje' },
-    });
-    await tx.formVersion.create({
-      data: {
-        tenantId,
-        formId: travel.id,
-        version: 1,
-        isCurrent: true,
-        publishedById: get(this.people, 'laura'),
-        fields: [
-          {
-            key: 'f_dest',
-            type: 'TEXT',
-            label: 'Destino',
-            description: null,
-            required: false,
-            defaultValue: null,
-            options: null,
-            validation: { max: 80 },
-            visibleWhen: null,
-          },
-        ],
-      },
-    });
-    await tx.formCategory.create({
-      data: {
-        tenantId,
-        requestType: 'EXPENSE',
-        categoryId: get(this.categories, 'travel'),
-        formId: travel.id,
-      },
-    });
+    for (const { requestType, category, name, fields } of SAMPLE_FORMS) {
+      const { id: formId } = await tx.form.create({ data: { tenantId, requestType, name } });
+      await tx.formVersion.create({
+        data: {
+          tenantId,
+          formId,
+          version: 1,
+          isCurrent: true,
+          publishedById: get(this.people, 'laura'),
+          fields: fields.map((field) => ({ ...field })),
+        },
+      });
+      await tx.formCategory.create({
+        data: { tenantId, requestType, categoryId: get(this.categories, category), formId },
+      });
+    }
     const versions = await tx.formVersion.findMany({
       where: { tenantId, isCurrent: true },
-      include: { form: true },
+      include: { form: { include: { categories: true } } },
     });
     for (const { id, form } of versions) {
-      this.forms.set(form.isDefault ? form.requestType : 'travel', id);
+      const [assigned] = form.categories;
+      this.forms.set(`${form.requestType}:${assigned?.categoryId ?? 'default'}`, id);
     }
 
     // The default rule gives way: the more specific ones go first.
@@ -595,7 +580,9 @@ class AcmeSeeder {
     const requesterId = get(this.people, seed.by);
     const amountMinor = cents(euros);
     const purchase = seed.paysFor ? get(this.purchases, seed.paysFor) : null;
-    const form = type === 'EXPENSE' && category === 'travel' ? 'travel' : type;
+    const categoryId = get(this.categories, category);
+    const formVersionId =
+      this.forms.get(`${type}:${categoryId}`) ?? get(this.forms, `${type}:default`);
 
     const { id: requestId } = await tx.request.create({
       data: {
@@ -610,8 +597,8 @@ class AcmeSeeder {
         spendDate: new Date(createdAt.getTime() + (type === 'PURCHASE' ? 10 * DAY_MS : 0)),
         requesterId,
         teamId: get(this.teams, team),
-        categoryId: get(this.categories, category),
-        formVersionId: get(this.forms, form),
+        categoryId,
+        formVersionId,
         purchaseId: purchase?.id,
         round: status === 'DRAFT' ? 0 : 1,
         submittedAt: status === 'DRAFT' ? null : createdAt,

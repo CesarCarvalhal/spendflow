@@ -51,5 +51,9 @@ export class NotificationsController {
   }
 }
 
-@Module({ controllers: [NotificationsController], providers: [NotificationsService] })
+@Module({
+  controllers: [NotificationsController],
+  providers: [NotificationsService],
+  exports: [NotificationsService],
+})
 export class NotificationsModule {}

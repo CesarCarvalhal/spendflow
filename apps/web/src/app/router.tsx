@@ -1,11 +1,14 @@
-import { createBrowserRouter } from 'react-router';
+import { Suspense } from 'react';
+import { createBrowserRouter, Outlet } from 'react-router';
 import { ErrorState } from '@/components/shared/states';
+import { InvitePage } from '@/features/auth/invite-page';
+import { LoginPage } from '@/features/auth/login-page';
 import { BudgetPage } from '@/features/budgets/budget-page';
 import { BudgetsPage } from '@/features/budgets/budgets-page';
 import { OverviewPage } from '@/features/overview/overview-page';
-import { PendingPage } from '@/features/requests/pending-page';
 import { RequestPage } from '@/features/requests/request-page';
 import { RequestsPage } from '@/features/requests/requests-page';
+import { TeamDetailPage } from '@/features/team/team-detail-page';
 import { TeamPage } from '@/features/team/team-page';
 import { NotFoundPage, RequireAnyPermission } from './guards';
 import { AppLayout } from './layout/app-layout';
@@ -13,18 +16,28 @@ import { AppLayout } from './layout/app-layout';
 const requestForms = () => import('@/features/requests/request-form-page');
 const settings = () => import('@/features/settings/settings-sections');
 
+const errorElement = <ErrorState onRetry={() => window.location.reload()} />;
+
 export const router = createBrowserRouter([
   {
+    element: (
+      <Suspense>
+        <Outlet />
+      </Suspense>
+    ),
+    errorElement,
+    children: [
+      { path: 'login', element: <LoginPage /> },
+      { path: 'invite', element: <InvitePage /> },
+    ],
+  },
+  {
     element: <AppLayout />,
-    errorElement: <ErrorState onRetry={() => window.location.reload()} />,
+    errorElement,
     hydrateFallbackElement: <></>,
     children: [
       { index: true, element: <OverviewPage /> },
       { path: 'requests', element: <RequestsPage /> },
-      {
-        element: <RequireAnyPermission anyOf={['requests.decide', 'finance.review']} />,
-        children: [{ path: 'requests/pending', element: <PendingPage /> }],
-      },
       { path: 'requests/:id', element: <RequestPage /> },
       {
         path: 'requests/:id/edit',
@@ -49,6 +62,7 @@ export const router = createBrowserRouter([
       { path: 'budgets', element: <BudgetsPage /> },
       { path: 'budgets/:id', element: <BudgetPage /> },
       { path: 'team', element: <TeamPage /> },
+      { path: 'team/:id', element: <TeamDetailPage /> },
       {
         path: 'settings',
         element: <RequireAnyPermission anyOf={['settings.manage']} />,

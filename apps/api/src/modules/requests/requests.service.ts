@@ -3,12 +3,20 @@ import { toDay } from '../../common/dates.js';
 import { toRef } from '../../common/dto.js';
 import { notFound } from '../../common/errors.js';
 import { toMinor } from '../../common/money.js';
-import { type Page, pageArgs, toPage } from '../../common/pagination.js';
-import { TenantDb } from '../../database/tenant-db.js';
-import type { Prisma } from '../../generated/prisma/client.js';
+import { type Page, type PageQuery, pageArgs, toPage } from '../../common/pagination.js';
+import { TenantDb, type TenantTx } from '../../database/tenant-db.js';
+import type { Prisma, Request } from '../../generated/prisma/client.js';
 import type { Principal } from '../auth/principal.js';
-import { visibleRequests } from './request-access.js';
-import type { RequestDetailDto, RequestsQuery, RequestSummaryDto } from './requests.dto.js';
+import type { BudgetImpactDto } from '../budgets/budgets.dto.js';
+import { BudgetsService } from '../budgets/budgets.service.js';
+import type { FormFieldDto } from '../settings/form-field.dto.js';
+import { allowedActions, visibleRequests } from './request-access.js';
+import type {
+  RequestDetailDto,
+  RequestEventDto,
+  RequestsQuery,
+  RequestSummaryDto,
+} from './requests.dto.js';
 
 const person = { select: { userId: true, name: true } } as const;
 const ref = { select: { id: true, name: true } } as const;
@@ -69,10 +77,13 @@ function toOrderBy(sort: RequestsQuery['sort']): Prisma.RequestOrderByWithRelati
     : [{ amountMinor: { sort: direction, nulls: 'last' } }, { id: direction }];
 }
 
-/** Reading only: creating and sending arrive in phase 3, and decisions in phase 4. */
+/** Reading. Changes live in RequestWorkflowService. */
 @Injectable()
 export class RequestsService {
-  constructor(private readonly db: TenantDb) {}
+  constructor(
+    private readonly db: TenantDb,
+    private readonly budgets: BudgetsService,
+  ) {}
 
   list(user: Principal, query: RequestsQuery): Promise<Page<RequestSummaryDto>> {
     const { type, status, teamId, categoryId, requesterId, mine, from, to, search } = query;
@@ -134,7 +145,7 @@ export class RequestsService {
           id: row.formVersion.id,
           formId: row.formVersion.formId,
           version: row.formVersion.version,
-          fields: row.formVersion.fields as object[],
+          fields: row.formVersion.fields as unknown as FormFieldDto[],
         },
         customValues: row.customValues as Record<string, unknown>,
         steps: row.steps.map((step) => ({
@@ -156,7 +167,56 @@ export class RequestsService {
           sizeBytes: file.sizeBytes,
         })),
         purchase: purchase || null,
+        budget: await this.getBudget(tx, user, row),
+        allowedActions: allowedActions(user, row),
       };
     });
+  }
+
+  history(user: Principal, id: string, query: PageQuery): Promise<Page<RequestEventDto>> {
+    const { tenantId } = user;
+    return this.db.run(tenantId, async (tx) => {
+      const visible = await tx.request.count({ where: { AND: [{ id }, visibleRequests(user)] } });
+      if (!visible) throw notFound();
+      const where = { tenantId, entityType: 'request', entityId: id };
+      const total = await tx.auditEvent.count({ where });
+      const events = await tx.auditEvent.findMany({
+        where,
+        include: { actor: person, comment: { select: { body: true } } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        ...pageArgs(query),
+      });
+      return toPage(
+        events.map((event) => ({
+          id: event.id,
+          action: event.action,
+          actor: event.actor && toPerson(event.actor),
+          fromStatus: event.fromStatus,
+          toStatus: event.toStatus,
+          comment: event.comment?.body ?? null,
+          createdAt: event.createdAt.toISOString(),
+        })),
+        total,
+        query,
+      );
+    });
+  }
+
+  /** Once resolved, the effect is already in the entries of the budget. */
+  private async getBudget(
+    tx: TenantTx,
+    user: Principal,
+    request: Request,
+  ): Promise<BudgetImpactDto | null> {
+    const { status, spendDate, amountMinor, teamId, purchaseId } = request;
+    const isOpen = ['DRAFT', 'PENDING_APPROVAL', 'RETURNED'].includes(status);
+    if (!isOpen || !spendDate || amountMinor === null) return null;
+    const impact = await this.budgets.getImpact(tx, user.tenantId, {
+      teamId,
+      spendDate,
+      amountMinor: toMinor(amountMinor),
+      purchaseId,
+    });
+    return impact.id && !(await this.budgets.canSee(tx, user, impact.id)) ? null : impact;
   }
 }

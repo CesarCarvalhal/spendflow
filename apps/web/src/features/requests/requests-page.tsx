@@ -1,7 +1,8 @@
-import { ChevronLeft, ChevronRight, Plus, Search, SearchX } from 'lucide-react';
+import { Plus, Search, SearchX } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { PageHeader } from '@/components/shared/page-header';
+import { Pagination } from '@/components/shared/pagination';
 import { RequestTable } from '@/components/shared/request-list';
 import { EmptyState, LoadingRows, QueryState } from '@/components/shared/states';
 import { Button } from '@/components/ui/button';
@@ -13,13 +14,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useRequests } from '@/lib/api/hooks';
+import { useCategories, useRequests, useSession } from '@/lib/api/hooks';
 import type { RequestStatus, RequestType } from '@/lib/api/types';
 import { STATUS_LABELS, TYPE_LABELS } from '@/lib/labels';
-import { RequestTabs } from './request-tabs';
 
 const PAGE_SIZE = 10;
+const MAX_SEARCH = 120;
 const ALL = 'ALL';
+const SEE_OTHERS = ['requests.decide', 'finance.review', 'org.manage'] as const;
 
 const COPY = {
   ALL: {
@@ -72,50 +74,6 @@ function FilterSelect({
   );
 }
 
-function Pagination({
-  page,
-  total,
-  onChange,
-}: {
-  page: number;
-  total: number;
-  onChange: (page: number) => void;
-}) {
-  const pages = Math.ceil(total / PAGE_SIZE);
-  return (
-    <nav
-      aria-label="Paginación"
-      className="flex items-center justify-between gap-3 border-t px-5 py-3 text-sm text-muted-foreground"
-    >
-      <span className="tabular-nums">
-        {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} de {total}
-      </span>
-      {pages > 1 && (
-        <span className="flex gap-1">
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Página anterior"
-            disabled={page <= 1}
-            onClick={() => onChange(page - 1)}
-          >
-            <ChevronLeft aria-hidden />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Página siguiente"
-            disabled={page >= pages}
-            onClick={() => onChange(page + 1)}
-          >
-            <ChevronRight aria-hidden />
-          </Button>
-        </span>
-      )}
-    </nav>
-  );
-}
-
 /** The same list serves "Solicitudes", "Compras" and "Gastos". Filters live in the URL. */
 export function RequestsPage({ type: fixedType }: { type?: RequestType }) {
   const [params, setParams] = useSearchParams();
@@ -127,7 +85,21 @@ export function RequestsPage({ type: fixedType }: { type?: RequestType }) {
   const type = fixedType ?? (isKeyOf(TYPE_LABELS, typeParam) ? typeParam : undefined);
   const search = params.get('search') ?? '';
   const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1);
-  const requests = useRequests({ type, status, search, page, pageSize: PAGE_SIZE });
+  const categories = useCategories().data ?? [];
+  const categoryId = categories.find(({ id }) => id === params.get('category'))?.id;
+  const mine = params.get('mine') === 'true' || undefined;
+  const { permissions } = useSession();
+  // Everybody else only sees their own.
+  const seesOthers = SEE_OTHERS.some((permission) => permissions.includes(permission));
+  const requests = useRequests({
+    type,
+    status,
+    categoryId,
+    mine,
+    search: search.trim().slice(0, MAX_SEARCH),
+    page,
+    pageSize: PAGE_SIZE,
+  });
 
   const setFilter = (key: string, value: string) =>
     setParams(
@@ -142,7 +114,7 @@ export function RequestsPage({ type: fixedType }: { type?: RequestType }) {
     );
 
   const { title, description, create } = COPY[fixedType ?? 'ALL'];
-  const hasFilters = Boolean(status || search || typeParam);
+  const hasFilters = Boolean(status || search || typeParam || categoryId || mine);
   const createButton: ReactNode = create && (
     <Button asChild size="lg">
       <Link to={create.to}>
@@ -155,7 +127,6 @@ export function RequestsPage({ type: fixedType }: { type?: RequestType }) {
   return (
     <>
       <PageHeader title={title} description={description} actions={createButton} />
-      {!fixedType && <RequestTabs />}
       <div className="flex flex-wrap gap-2">
         <div className="relative w-full sm:w-72">
           <Search
@@ -187,6 +158,22 @@ export function RequestsPage({ type: fixedType }: { type?: RequestType }) {
           options={STATUS_LABELS}
           onChange={(value) => setFilter('status', value)}
         />
+        <FilterSelect
+          label="Categoría"
+          allLabel="Todas las categorías"
+          value={categoryId}
+          options={Object.fromEntries(categories.map(({ id, name }) => [id, name]))}
+          onChange={(value) => setFilter('category', value)}
+        />
+        {seesOthers && (
+          <FilterSelect
+            label="Solicitante"
+            allLabel="De cualquiera"
+            value={mine && 'true'}
+            options={{ true: 'Solo las mías' }}
+            onChange={(value) => setFilter('mine', value)}
+          />
+        )}
       </div>
       <div className="overflow-hidden rounded-xl border bg-card">
         <QueryState query={requests} loading={<LoadingRows rows={6} />}>
@@ -213,6 +200,7 @@ export function RequestsPage({ type: fixedType }: { type?: RequestType }) {
                 <RequestTable requests={items} />
                 <Pagination
                   page={page}
+                  pageSize={PAGE_SIZE}
                   total={total}
                   onChange={(next) => setFilter('page', next > 1 ? String(next) : '')}
                 />

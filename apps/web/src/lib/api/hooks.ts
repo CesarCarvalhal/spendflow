@@ -5,128 +5,287 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from '@tanstack/react-query';
-import { mockServer } from '@/mocks/server';
-import type { Decision, RequestFilters, RequestInput } from './types';
+import { api, hasCode } from './client';
+import { SESSION_KEY } from './query-client';
+import type { RequestDetail, RequestFilters, RequestInput, Session } from './types';
 
-// The only place that knows where the data comes from. Phase 2 swaps the mock for the API.
-const LATENCY_MS = 250;
+// The only place that asks the API for data.
 
-async function call<T>(work: () => T): Promise<T> {
-  await new Promise((resolve) => setTimeout(resolve, LATENCY_MS));
-  return structuredClone(work());
-}
+/** Lists that people read whole: categories, teams, forms… Far above what a company has. */
+const WHOLE_LIST = { pageSize: 100 };
+
+// --- Session ---
 
 const sessionQuery = queryOptions({
-  queryKey: ['session'],
-  queryFn: () => call(() => mockServer.getSession()),
+  queryKey: SESSION_KEY,
+  queryFn: async ({ signal }): Promise<Session | null> => {
+    try {
+      return await api('get', '/api/v1/auth/me', {}, signal);
+    } catch (error) {
+      if (hasCode(error, 'UNAUTHENTICATED')) return null;
+      throw error;
+    }
+  },
   staleTime: Infinity,
 });
 
-/** Only for components inside AppLayout, which waits for the session. */
-export const useSession = () => useSuspenseQuery(sessionQuery).data;
+/** Null when nobody has signed in. */
+export const useOptionalSession = () => useSuspenseQuery(sessionQuery).data;
 
-/** Role, permissions and data all change with the session, so nothing cached survives. */
-function useSessionChange<T>(change: (input: T) => void) {
+/** Only for screens inside AppLayout, which sends everybody else to the sign-in page. */
+export function useSession(): Session {
+  const session = useOptionalSession();
+  if (!session) throw new Error('This screen needs a session');
+  return session;
+}
+
+/** Whoever was here before, nothing of theirs stays in memory. */
+function useEnter<T>(enter: (input: T) => Promise<undefined>) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: T) => call(() => change(input)),
-    onSuccess: () => client.resetQueries(),
+    mutationFn: enter,
+    onSuccess: () => {
+      client.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== SESSION_KEY[0] });
+      return client.resetQueries({ queryKey: SESSION_KEY });
+    },
   });
 }
 
-export const useSwitchDemoUser = () =>
-  useSessionChange((userId: string) => mockServer.switchDemoUser(userId));
-export const useSwitchOrganization = () =>
-  useSessionChange((id: string) => mockServer.switchOrganization(id));
-export const useResetDemo = () => useSessionChange<void>(() => mockServer.reset());
+export const useLogin = () =>
+  useEnter((body: { email: string; password: string }) =>
+    api('post', '/api/v1/auth/login', { body }),
+  );
+export const useAcceptInvitation = () =>
+  useEnter((body: { token: string; password: string }) =>
+    api('post', '/api/v1/auth/credential-tokens/accept', { body }),
+  );
 
-export const useDemoUsers = () =>
-  useQuery({ queryKey: ['demo-users'], queryFn: () => call(() => mockServer.getDemoUsers()) });
-
-export const useCategories = () =>
-  useQuery({ queryKey: ['categories'], queryFn: () => call(() => mockServer.getCategories()) });
-
-export const useRequests = (filters: RequestFilters) =>
+export const useInvitation = (token: string) =>
   useQuery({
-    queryKey: ['requests', 'list', filters],
-    queryFn: () => call(() => mockServer.listRequests(filters)),
+    queryKey: ['invitation', token],
+    queryFn: () => api('post', '/api/v1/auth/credential-tokens/verify', { body: { token } }),
+    enabled: token !== '',
+    staleTime: Infinity,
   });
 
-export const usePendingApprovals = (enabled = true) =>
+/** Loading the page again is the simplest way to leave nothing of the previous session behind. */
+export const useLogout = () =>
+  useMutation({
+    mutationFn: () => api('post', '/api/v1/auth/logout', {}),
+    onSuccess: () => window.location.assign('/login'),
+  });
+export const useSwitchOrganization = () =>
+  useMutation({
+    mutationFn: (organizationId: string) =>
+      api('post', '/api/v1/auth/switch-organization', { body: { organizationId } }),
+    onSuccess: () => window.location.assign('/'),
+  });
+
+// --- Requests ---
+
+const detailKey = (id: string) => ['requests', 'detail', id];
+
+export const useRequests = (query: RequestFilters, enabled = true) =>
   useQuery({
-    queryKey: ['requests', 'pending-approvals'],
-    queryFn: () => call(() => mockServer.listPendingApprovals()),
     enabled,
+    queryKey: ['requests', 'list', query],
+    queryFn: ({ signal }) => api('get', '/api/v1/requests', { query }, signal),
   });
 
 export const useRequest = (id: string) =>
   useQuery({
-    queryKey: ['requests', 'detail', id],
-    queryFn: () => call(() => mockServer.getRequest(id)),
-    retry: false,
+    queryKey: detailKey(id),
+    queryFn: ({ signal }) => api('get', '/api/v1/requests/{id}', { path: { id } }, signal),
   });
 
-/** A request change can move budgets, approvals, notifications and the audit log. */
-function useRequestMutation<T, R>(mutate: (input: T) => R) {
+export const useRequestHistory = (id: string) =>
+  useQuery({
+    queryKey: ['requests', 'history', id],
+    queryFn: ({ signal }) =>
+      api('get', '/api/v1/requests/{id}/history', { path: { id }, query: WHOLE_LIST }, signal),
+  });
+
+/** A change can move lists, history, budgets, notifications and the audit log. */
+function useRequestMutation<T>(mutate: (input: T) => Promise<RequestDetail>) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: T) => call(() => mutate(input)),
-    onSuccess: () =>
-      client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'session' }),
+    mutationFn: mutate,
+    onSuccess: (request) => {
+      client.setQueryData(detailKey(request.id), request);
+      const unaffected = [SESSION_KEY[0], 'categories', 'teams'];
+      void client.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          !unaffected.includes(queryKey[0] as string) && queryKey[2] !== request.id,
+      });
+      void client.invalidateQueries({ queryKey: ['requests', 'history', request.id] });
+    },
   });
 }
 
+/** Creates the draft the first time; the type cannot change afterwards. */
 export const useSaveRequest = () =>
   useRequestMutation(
-    ({ id, input, submit }: { id: string | null; input: RequestInput; submit: boolean }) =>
-      mockServer.saveRequest(id, input, submit),
+    ({
+      request,
+      input: { type, ...changes },
+    }: {
+      request: RequestDetail | null;
+      input: RequestInput;
+    }) =>
+      request
+        ? api('patch', '/api/v1/requests/{id}', {
+            path: { id: request.id },
+            body: { ...changes, version: request.version },
+          })
+        : api('post', '/api/v1/requests', { body: { ...changes, type } }),
   );
-export const useDecideRequest = (id: string) =>
-  useRequestMutation(({ decision, comment }: { decision: Decision; comment: string | null }) =>
-    mockServer.decideRequest(id, decision, comment),
+export const useSubmitRequest = () =>
+  useRequestMutation(({ id, version }: RequestDetail) =>
+    api('post', '/api/v1/requests/{id}/submit', { path: { id }, body: { version } }),
   );
-export const useCancelRequest = (id: string) =>
-  useRequestMutation<void, unknown>(() => mockServer.cancelRequest(id));
-export const useCommentRequest = (id: string) =>
-  useRequestMutation((comment: string) => mockServer.commentRequest(id, comment));
+export const useCancelRequest = () =>
+  useRequestMutation(({ id, version }: RequestDetail) =>
+    api('post', '/api/v1/requests/{id}/cancel', { path: { id }, body: { version } }),
+  );
+
+// --- Attachments ---
+
+export const attachmentUrl = (requestId: string, id: string) =>
+  `/api/v1/requests/${requestId}/attachments/${id}`;
+
+/** Edits the cached request: asking for it again after each file would be slower. */
+function useAttachmentChange<T, R>(
+  requestId: string,
+  mutate: (input: T) => Promise<R>,
+  apply: (files: RequestDetail['attachments'], result: R, input: T) => RequestDetail['attachments'],
+) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: mutate,
+    onSuccess: (result, input) =>
+      client.setQueryData<RequestDetail>(
+        detailKey(requestId),
+        (request) =>
+          request && { ...request, attachments: apply(request.attachments, result, input) },
+      ),
+  });
+}
+
+export const useUploadAttachment = (requestId: string, fieldKey: string | null) =>
+  useAttachmentChange(
+    requestId,
+    (file: File) => {
+      const body = new FormData();
+      if (fieldKey) body.set('fieldKey', fieldKey);
+      body.set('file', file);
+      return api('post', '/api/v1/requests/{id}/attachments', { path: { id: requestId }, body });
+    },
+    (files, uploaded) => [...files, uploaded],
+  );
+export const useRemoveAttachment = (requestId: string) =>
+  useAttachmentChange(
+    requestId,
+    (attachmentId: string) =>
+      api('delete', '/api/v1/requests/{id}/attachments/{attachmentId}', {
+        path: { id: requestId, attachmentId },
+      }),
+    (files, _, removed) => files.filter(({ id }) => id !== removed),
+  );
+
+// --- Budgets ---
 
 export const useBudgets = () =>
-  useQuery({ queryKey: ['budgets', 'list'], queryFn: () => call(() => mockServer.listBudgets()) });
+  useQuery({
+    queryKey: ['budgets', 'list'],
+    queryFn: ({ signal }) => api('get', '/api/v1/budgets', { query: WHOLE_LIST }, signal),
+    select: ({ items }) => items,
+  });
 
 export const useBudget = (id: string) =>
   useQuery({
     queryKey: ['budgets', 'detail', id],
-    queryFn: () => call(() => mockServer.getBudget(id)),
-    retry: false,
+    queryFn: ({ signal }) => api('get', '/api/v1/budgets/{id}', { path: { id } }, signal),
+  });
+
+// --- Organization ---
+
+export const useCategories = () =>
+  useQuery({
+    queryKey: ['categories'],
+    queryFn: ({ signal }) => api('get', '/api/v1/categories', { query: WHOLE_LIST }, signal),
+    select: ({ items }) => items,
   });
 
 export const useTeams = () =>
-  useQuery({ queryKey: ['teams'], queryFn: () => call(() => mockServer.listTeams()) });
+  useQuery({
+    queryKey: ['teams', 'list'],
+    queryFn: ({ signal }) => api('get', '/api/v1/teams', { query: WHOLE_LIST }, signal),
+    select: ({ items }) => items,
+  });
+
+export const useTeam = (id: string) =>
+  useQuery({
+    queryKey: ['teams', 'detail', id],
+    queryFn: ({ signal }) => api('get', '/api/v1/teams/{id}', { path: { id } }, signal),
+  });
 
 export const useNotifications = () =>
   useQuery({
-    queryKey: ['notifications'],
-    queryFn: () => call(() => mockServer.listNotifications()),
+    queryKey: ['notifications', 'list'],
+    queryFn: ({ signal }) =>
+      api('get', '/api/v1/notifications', { query: { pageSize: 20 } }, signal),
+    select: ({ items }) => items,
   });
 
+export const useUnreadCount = () =>
+  useQuery({
+    queryKey: ['notifications', 'unread'],
+    queryFn: ({ signal }) => api('get', '/api/v1/notifications/unread-count', {}, signal),
+    select: ({ count }) => count,
+  });
+
+/** One notification, or all of them without an id. */
 export function useMarkNotificationsRead() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (ids: string[]) => call(() => mockServer.markNotificationsRead(ids)),
+    mutationFn: (id: string | null) =>
+      id
+        ? api('post', '/api/v1/notifications/{id}/read', { path: { id } })
+        : api('post', '/api/v1/notifications/read-all', {}),
     onSuccess: () => client.invalidateQueries({ queryKey: ['notifications'] }),
   });
 }
 
 export const useOrganizationSettings = () =>
-  useQuery({ queryKey: ['settings'], queryFn: () => call(() => mockServer.getSettings()) });
+  useQuery({
+    queryKey: ['settings'],
+    queryFn: ({ signal }) => api('get', '/api/v1/organization', {}, signal),
+  });
+
 export const useOrganizationUsers = () =>
-  useQuery({ queryKey: ['users'], queryFn: () => call(() => mockServer.listUsers()) });
+  useQuery({
+    queryKey: ['users'],
+    queryFn: ({ signal }) => api('get', '/api/v1/users', { query: WHOLE_LIST }, signal),
+    select: ({ items }) => items,
+  });
+
 export const useForms = () =>
-  useQuery({ queryKey: ['forms'], queryFn: () => call(() => mockServer.listForms()) });
+  useQuery({
+    queryKey: ['forms'],
+    queryFn: ({ signal }) => api('get', '/api/v1/forms', { query: WHOLE_LIST }, signal),
+    select: ({ items }) => items,
+  });
+
 export const useApprovalRules = () =>
   useQuery({
     queryKey: ['approval-rules'],
-    queryFn: () => call(() => mockServer.listApprovalRules()),
+    queryFn: ({ signal }) => api('get', '/api/v1/approval-rules', { query: WHOLE_LIST }, signal),
+    select: ({ items }) => items,
   });
-export const useAuditEvents = () =>
-  useQuery({ queryKey: ['audit'], queryFn: () => call(() => mockServer.listAuditEvents()) });
+
+export const useAuditEvents = (page: number, pageSize: number) =>
+  useQuery({
+    queryKey: ['audit', page],
+    queryFn: ({ signal }) =>
+      api('get', '/api/v1/audit-events', { query: { page, pageSize } }, signal),
+  });

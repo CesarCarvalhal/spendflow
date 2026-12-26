@@ -11,5 +11,6 @@ import {
 @Module({
   controllers: [CategoriesController, FormsController, ApprovalRulesController],
   providers: [CategoriesService, FormsService, ApprovalRulesService],
+  exports: [FormsService],
 })
 export class SettingsModule {}

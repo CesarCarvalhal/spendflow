@@ -7,7 +7,7 @@ import { RequestRows } from '@/components/shared/request-list';
 import { StatCard } from '@/components/shared/stat-card';
 import { EmptyState, LoadingRows, QueryState } from '@/components/shared/states';
 import { Button } from '@/components/ui/button';
-import { useBudgets, usePendingApprovals, useRequests, useSession } from '@/lib/api/hooks';
+import { useBudgets, useRequests, useSession } from '@/lib/api/hooks';
 import type { Budget, RequestStatus } from '@/lib/api/types';
 import { formatWholeMoney } from '@/lib/format';
 
@@ -81,24 +81,24 @@ function RecentRequests({ mine }: { mine: boolean }) {
   );
 }
 
-function PendingApprovalsPanel() {
-  const approvals = usePendingApprovals();
+function PendingRequests() {
+  const requests = useRequests({ status: 'PENDING_APPROVAL', sort: 'createdAt', pageSize: 5 });
   return (
     <Panel
-      title="Esperan tu decisión"
-      action={<PanelLink to="/requests/pending">Ver todas</PanelLink>}
+      title="En aprobación"
+      action={<PanelLink to="/requests?status=PENDING_APPROVAL">Ver todas</PanelLink>}
       flush
     >
-      <QueryState query={approvals}>
-        {(items) =>
+      <QueryState query={requests}>
+        {({ items }) =>
           items.length === 0 ? (
             <EmptyState
               icon={CircleCheck}
               title="Todo al día"
-              description="No hay solicitudes esperando tu decisión."
+              description="No hay solicitudes esperando una decisión."
             />
           ) : (
-            <RequestRows requests={items.slice(0, 5)} />
+            <RequestRows requests={items} />
           )
         }
       </QueryState>
@@ -140,20 +140,19 @@ function EmployeeStats() {
 
 function ApproverStats() {
   const budgets = useBudgets();
-  const approvals = usePendingApprovals();
   return (
     <>
-      <StatCard
-        label="Esperan tu decisión"
-        value={approvals.data?.length ?? '…'}
-        hint="Te toca aprobar, devolver o rechazar"
-        to="/requests/pending"
-      />
       <StatCard
         label="En aprobación"
         value={useRequestCount('PENDING_APPROVAL', false)}
         hint="Todas las que puedes consultar"
         to="/requests?status=PENDING_APPROVAL"
+      />
+      <StatCard
+        label="Devueltas"
+        value={useRequestCount('RETURNED', false)}
+        hint="Esperan una corrección"
+        to="/requests?status=RETURNED"
       />
       <StatCard
         label="Comprometido"
@@ -179,7 +178,7 @@ export function OverviewPage() {
     role === 'ADMIN'
       ? `Así van las compras y gastos de ${organization.name}.`
       : canDecide
-        ? 'Lo que espera tu decisión y el presupuesto que tienes a mano.'
+        ? 'Lo que está en aprobación y el presupuesto que tienes a mano.'
         : 'El estado de tus solicitudes y el presupuesto de tu equipo.';
   return (
     <>
@@ -205,7 +204,7 @@ export function OverviewPage() {
       </div>
       <div className="grid items-start gap-4 xl:grid-cols-[1.6fr_1fr]">
         <div className="min-w-0 space-y-4">
-          {canDecide && <PendingApprovalsPanel />}
+          {canDecide && <PendingRequests />}
           <RecentRequests mine={role !== 'ADMIN'} />
         </div>
         <BudgetsPanel />

@@ -81,7 +81,7 @@ test('errors share one format and carry the id of the request', async () => {
   });
 
   const huge = await client.post('/auth/login', { email: 'x'.repeat(200_000), password: 'x' });
-  expect([huge.status, huge.body.code]).toEqual([400, 'VALIDATION_ERROR']);
+  expect([huge.status, huge.body.code]).toEqual([413, 'FILE_TOO_LARGE']);
 
   const malformed = await fetch(`${test_.url}/api/v1/auth/login`, {
     method: 'POST',

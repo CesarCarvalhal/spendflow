@@ -1,5 +1,5 @@
 import type { GrantablePermission, Role } from '@spendflow/shared';
-import type { HistoryAction, RequestStatus, RequestType, StepType } from './api/types';
+import type { AppNotification, RequestStatus, RequestType, StepType } from './api/types';
 
 export const STATUS_LABELS: Record<RequestStatus, string> = {
   DRAFT: 'Borrador',
@@ -30,12 +30,48 @@ export const GRANTED_LABELS: Record<GrantablePermission, string> = {
   'budgets.manage': 'Gestión de presupuestos',
 };
 
-export const HISTORY_LABELS: Record<HistoryAction, string> = {
-  CREATED: 'creó la solicitud',
-  SUBMITTED: 'la envió a aprobación',
-  APPROVED: 'la aprobó',
-  RETURNED: 'la devolvió',
-  REJECTED: 'la rechazó',
-  CANCELLED: 'la canceló',
-  COMMENTED: 'comentó',
+export const NOTIFICATION_LABELS: Record<AppNotification['type'], string> = {
+  APPROVAL_REQUESTED: 'Espera tu aprobación',
+  REQUEST_RETURNED: 'Te la han devuelto',
+  REQUEST_APPROVED: 'Solicitud aprobada',
+  REQUEST_REJECTED: 'Solicitud rechazada',
+  REQUEST_COMMENTED: 'Nuevo comentario',
+  BUDGET_THRESHOLD_REACHED: 'Aviso de presupuesto',
 };
+
+/** Read after the name of who did it. */
+const ACTION_LABELS: Record<string, string> = {
+  'request.created': 'creó la solicitud',
+  'request.submitted': 'la envió a aprobación',
+  'request.approved': 'la aprobó',
+  'request.returned': 'la devolvió',
+  'request.rejected': 'la rechazó',
+  'request.cancelled': 'la canceló',
+  'request.commented': 'comentó',
+  'user.invited': 'invitó a una persona',
+  'user.joined': 'aceptó su invitación',
+  'user.renamed': 'cambió el nombre de una persona',
+  'user.role_changed': 'cambió el rol de una persona',
+  'user.permissions_changed': 'cambió los permisos de una persona',
+  'user.disabled': 'desactivó a una persona',
+  'user.enabled': 'reactivó a una persona',
+  'user.link_created': 'generó un enlace de acceso',
+  'user.password_reset': 'cambió su contraseña',
+  'team.created': 'creó un equipo',
+  'team.renamed': 'cambió el nombre de un equipo',
+  'team.archived': 'archivó un equipo',
+  'team.unarchived': 'recuperó un equipo',
+  'team.member_set': 'añadió o cambió a alguien de un equipo',
+  'team.member_removed': 'quitó a alguien de un equipo',
+  'category.created': 'creó una categoría',
+  'category.renamed': 'cambió el nombre de una categoría',
+  'category.archived': 'archivó una categoría',
+  'category.unarchived': 'recuperó una categoría',
+  'organization.updated': 'cambió los datos de la empresa',
+};
+
+/** An action without a label yet is shown as it is, never hidden. */
+export const actionLabel = (action: string): string => ACTION_LABELS[action] ?? action;
+
+/** The system acts on its own, for example when a purchase is closed. */
+export const actorName = (actor: { name: string } | null): string => actor?.name ?? 'SpendFlow';

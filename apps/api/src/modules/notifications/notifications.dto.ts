@@ -12,6 +12,12 @@ export class NotificationsQuery extends PageQuery {
   unread?: boolean;
 }
 
+/** The minimum needed to show it. */
+class NotificationDataDto {
+  @ApiProperty({ description: 'Title of the request, or name of the budget.' })
+  title!: string;
+}
+
 export class NotificationDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -25,8 +31,8 @@ export class NotificationDto {
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   budgetId!: string | null;
 
-  @ApiProperty({ type: Object, description: 'The minimum needed to show it.' })
-  data!: Record<string, unknown>;
+  @ApiProperty({ type: NotificationDataDto })
+  data!: NotificationDataDto;
 
   @ApiProperty()
   isRead!: boolean;

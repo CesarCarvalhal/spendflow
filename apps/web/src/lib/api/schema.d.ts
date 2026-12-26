@@ -477,7 +477,7 @@ export interface paths {
         };
         get: operations["RequestsController_list"];
         put?: never;
-        post?: never;
+        post: operations["RequestsController_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -495,6 +495,86 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["RequestsController_update"];
+        trace?: never;
+    };
+    "/api/v1/requests/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RequestsController_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RequestsController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RequestsController_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RequestsController_addAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RequestsController_download"];
+        put?: never;
+        post?: never;
+        delete: operations["RequestsController_removeAttachment"];
         options?: never;
         head?: never;
         patch?: never;
@@ -827,6 +907,36 @@ export interface components {
             pageSize: number;
             total: number;
         };
+        /** @enum {string} */
+        FieldType: "TEXT" | "TEXTAREA" | "NUMBER" | "MONEY" | "DATE" | "SELECT" | "MULTI_SELECT" | "BOOLEAN" | "FILE";
+        FieldOptionDto: {
+            key: string;
+            label: string;
+        };
+        FieldValidationDto: {
+            min?: number | string;
+            max?: number | string;
+        };
+        /** @enum {string} */
+        ConditionOperator: "EQUALS" | "NOT_EQUALS" | "CONTAINS";
+        FieldConditionDto: {
+            /** @description Key of an earlier field. */
+            field: string;
+            operator: components["schemas"]["ConditionOperator"];
+            value: string | number | boolean | string[];
+        };
+        FormFieldDto: {
+            /** @example f_8kd2 */
+            key: string;
+            type: components["schemas"]["FieldType"];
+            label: string;
+            description: string | null;
+            required: boolean;
+            defaultValue: (string | number | boolean | string[]) | null;
+            options: components["schemas"]["FieldOptionDto"][] | null;
+            validation: components["schemas"]["FieldValidationDto"] | null;
+            visibleWhen: components["schemas"]["FieldConditionDto"] | null;
+        };
         FormVersionDto: {
             /** Format: uuid */
             id: string;
@@ -834,8 +944,7 @@ export interface components {
             formId: string;
             version: number;
             isCurrent: boolean;
-            /** @description Described in docs/DATABASE.md, `form_versions`. */
-            fields: Record<string, never>[];
+            fields: components["schemas"]["FormFieldDto"][];
             publishedBy: components["schemas"]["RefDto"];
             /** Format: date-time */
             createdAt: string;
@@ -902,13 +1011,39 @@ export interface components {
             pageSize: number;
             total: number;
         };
+        CreateRequestDto: {
+            description?: string | null;
+            supplier?: string | null;
+            /** @example 120000 */
+            amountMinor?: number | null;
+            /**
+             * Format: date
+             * @description Expected in purchases, real in expenses.
+             */
+            spendDate?: string | null;
+            /**
+             * Format: uuid
+             * @description Approved purchase that this expense pays for.
+             */
+            purchaseId?: string | null;
+            /** @description Answers to the custom fields, by key. Replaces all the previous ones. */
+            customValues?: {
+                [key: string]: unknown;
+            };
+            type: components["schemas"]["RequestType"];
+            title: string;
+            /** Format: uuid */
+            teamId: string;
+            /** Format: uuid */
+            categoryId: string;
+        };
         RequestFormVersionDto: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             formId: string;
             version: number;
-            fields: Record<string, never>[];
+            fields: components["schemas"]["FormFieldDto"][];
         };
         /** @enum {string} */
         StepOrigin: "RULE" | "BUDGET";
@@ -941,6 +1076,19 @@ export interface components {
             number: number;
             title: string;
         };
+        /** @enum {string} */
+        BudgetStatus: "SUFFICIENT" | "INSUFFICIENT" | "MISSING";
+        BudgetImpactDto: {
+            /** Format: uuid */
+            id: string | null;
+            /** @description 0 without a budget. */
+            availableMinor: number;
+            /** @description What the request takes from the available amount: only the excess in linked expenses. */
+            neededMinor: number;
+            status: components["schemas"]["BudgetStatus"];
+        };
+        /** @enum {string} */
+        RequestAction: "edit" | "submit" | "cancel";
         RequestDetailDto: {
             /** Format: uuid */
             id: string;
@@ -965,12 +1113,67 @@ export interface components {
             /** @example EUR */
             currency: string;
             formVersion: components["schemas"]["RequestFormVersionDto"];
-            customValues: Record<string, never>;
+            customValues: {
+                [key: string]: unknown;
+            };
             /** @description Steps of every round, in order. */
             steps: components["schemas"]["RequestStepDto"][];
             attachments: components["schemas"]["RequestAttachmentDto"][];
             /** @description Null also when the person cannot see that purchase. */
             purchase: components["schemas"]["LinkedPurchaseDto"] | null;
+            /** @description Only while it is not resolved and has amount and date. Null also when the person cannot see that budget. */
+            budget: components["schemas"]["BudgetImpactDto"] | null;
+            allowedActions: components["schemas"]["RequestAction"][];
+        };
+        UpdateRequestDto: {
+            description?: string | null;
+            supplier?: string | null;
+            /** @example 120000 */
+            amountMinor?: number | null;
+            /**
+             * Format: date
+             * @description Expected in purchases, real in expenses.
+             */
+            spendDate?: string | null;
+            /**
+             * Format: uuid
+             * @description Approved purchase that this expense pays for.
+             */
+            purchaseId?: string | null;
+            /** @description Answers to the custom fields, by key. Replaces all the previous ones. */
+            customValues?: {
+                [key: string]: unknown;
+            };
+            /** @description The one the person was looking at. */
+            version: number;
+            title?: string;
+            /** Format: uuid */
+            teamId?: string;
+            /** Format: uuid */
+            categoryId?: string;
+        };
+        RequestVersionDto: {
+            /** @description The one the person was looking at. */
+            version: number;
+        };
+        RequestEventDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example request.returned */
+            action: string;
+            /** @description Null when the system did it. */
+            actor: components["schemas"]["RefDto"] | null;
+            fromStatus: components["schemas"]["RequestStatus"] | null;
+            toStatus: components["schemas"]["RequestStatus"] | null;
+            comment: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RequestEventPageDto: {
+            items: components["schemas"]["RequestEventDto"][];
+            page: number;
+            pageSize: number;
+            total: number;
         };
         BudgetDto: {
             /** Format: uuid */
@@ -1001,6 +1204,10 @@ export interface components {
         };
         /** @enum {string} */
         NotificationType: "APPROVAL_REQUESTED" | "REQUEST_RETURNED" | "REQUEST_APPROVED" | "REQUEST_REJECTED" | "REQUEST_COMMENTED" | "BUDGET_THRESHOLD_REACHED";
+        NotificationDataDto: {
+            /** @description Title of the request, or name of the budget. */
+            title: string;
+        };
         NotificationDto: {
             /** Format: uuid */
             id: string;
@@ -1009,8 +1216,7 @@ export interface components {
             requestId: string | null;
             /** Format: uuid */
             budgetId: string | null;
-            /** @description The minimum needed to show it. */
-            data: Record<string, never>;
+            data: components["schemas"]["NotificationDataDto"];
             isRead: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -1025,7 +1231,7 @@ export interface components {
             count: number;
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_ERROR" | "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "FORBIDDEN" | "NOT_FOUND" | "INVALID_TRANSITION" | "ACCOUNT_SHARED" | "LAST_ADMIN" | "DUPLICATE_VALUE" | "TOKEN_EXPIRED" | "RATE_LIMITED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_ERROR" | "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "FORBIDDEN" | "NOT_FOUND" | "VERSION_CONFLICT" | "INVALID_TRANSITION" | "FORM_OUTDATED" | "PURCHASE_NOT_AVAILABLE" | "ACCOUNT_SHARED" | "LAST_ADMIN" | "DUPLICATE_VALUE" | "TOKEN_EXPIRED" | "FILE_TOO_LARGE" | "UNSUPPORTED_FILE_TYPE" | "RATE_LIMITED" | "INTERNAL_ERROR";
         FieldErrorDto: {
             /** @example email */
             path: string;
@@ -2227,6 +2433,38 @@ export interface operations {
             };
         };
     };
+    RequestsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDetailDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
     RequestsController_get: {
         parameters: {
             query?: never;
@@ -2245,6 +2483,243 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RequestDetailDto"];
                 };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    RequestsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDetailDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    RequestsController_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestVersionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDetailDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    RequestsController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestVersionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDetailDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    RequestsController_history: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestEventPageDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    RequestsController_addAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @description Key of the `FILE` field it answers. */
+                    fieldKey?: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestAttachmentDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    RequestsController_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    RequestsController_removeAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Any error */
             default: {

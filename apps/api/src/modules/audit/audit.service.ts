@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type Page, pageArgs, toPage } from '../../common/pagination.js';
 import { TenantDb, type TenantTx } from '../../database/tenant-db.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import type { RequestStatus } from '../../generated/prisma/enums.js';
 import type { Principal } from '../auth/principal.js';
 import type { AuditEventDto, AuditQuery } from './audit.dto.js';
 
@@ -9,8 +10,11 @@ type Actor = Pick<Principal, 'tenantId' | 'userId'> & Partial<Pick<Principal, 'r
 
 interface AuditEntry {
   action: string;
-  entityType: 'user' | 'team' | 'category' | 'organization';
+  entityType: 'user' | 'team' | 'category' | 'organization' | 'request';
   entityId: string;
+  /** Both sides of a request transition. Creating it has no earlier status. */
+  fromStatus?: RequestStatus;
+  toStatus?: RequestStatus;
   /** What changed. Never secrets, emails or comment texts. */
   data?: Prisma.InputJsonObject;
 }

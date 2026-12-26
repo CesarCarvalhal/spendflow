@@ -4,11 +4,12 @@ SaaS multiempresa para pedir compras, justificar gastos, aprobarlos por pasos y 
 
 - **Aislamiento entre empresas** con Row-Level Security de PostgreSQL, comprobado con pruebas.
 - **Permisos por rol** más permisos de finanzas que se conceden a personas concretas.
+- **Formularios configurables**: nueve tipos de campo con condiciones y validaciones, comprobados con el mismo código en la web y en la API.
 - **Interfaz adaptable**, del móvil al escritorio, para empleados, responsables, finanzas y administración.
 
 **Stack:** React, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, NestJS, Prisma y PostgreSQL.
 
-**Estado:** en desarrollo. Hecho: la interfaz, con datos de ejemplo en memoria, y la API con acceso, empresas, usuarios, equipos, permisos, avisos, auditoría y consulta de solicitudes y presupuestos. Todavía no están conectadas. El plan está en la [hoja de ruta](docs/ROADMAP.md).
+**Estado:** en desarrollo. Hecho: acceso, empresas, equipos, permisos, avisos, auditoría y el recorrido de una solicitud desde el borrador hasta su envío, con campos configurables y adjuntos. Lo siguiente son las aprobaciones. El plan está en la [hoja de ruta](docs/ROADMAP.md).
 
 La documentación está en [docs](docs/PRODUCT_SPEC.md) y las reglas de desarrollo en [AGENTS.md](AGENTS.md).
 
@@ -27,7 +28,7 @@ pnpm db:seed      # empresas y usuarios de ejemplo
 pnpm dev
 ```
 
-- Web: http://localhost:5175. La barra superior permite cambiar de perfil
+- Web: http://localhost:5175
 - Swagger: http://localhost:3000/api/docs
 
 Detén `pnpm dev` antes de repetir `generate`, `db:seed` o `build`: comparten la carpeta `dist`.
@@ -43,7 +44,7 @@ Solo existen en local; el comando se niega a ejecutarse en producción. Contrase
 | `marta@acme.example` | Finanzas |
 | `laura@acme.example` | Administradora de Acme y empleada en Estudio Nébula |
 
-Para probar la API, entra con `POST /auth/login` desde Swagger; la cookie se guarda sola.
+Los gastos de Viajes y las compras de Software tienen campos propios: sirven para ver los formularios configurables. Para probar la API, entra con `POST /auth/login` desde Swagger; la cookie se guarda sola.
 
 ### Crear una empresa
 
@@ -63,6 +64,7 @@ En local no hace falta ninguna: hay valores por defecto para la base de datos de
 | `API_PORT` | Puerto de la API | `3000` |
 | `DATABASE_URL` | Conexión de la API, con `spendflow_app` | Local. **Obligatoria en producción** |
 | `APP_URL` | Dirección de la web: enlaces de invitación y comprobación de origen | `http://localhost:5175`. **Obligatoria en producción** |
+| `UPLOADS_DIR` | Carpeta de los adjuntos; en producción, un disco persistente | `uploads`, dentro de `apps/api`. **Obligatoria en producción** |
 | `MIGRATION_DATABASE_URL` | Migraciones, con `spendflow_owner` | Local. Debe definirse al migrar cualquier otro entorno |
 | `DEMO_MODE` | Activa la demo (fase 7) | `false` |
 | `TEST_DATABASE_URL`, `TEST_MIGRATION_DATABASE_URL` | Base de datos de pruebas | Local |

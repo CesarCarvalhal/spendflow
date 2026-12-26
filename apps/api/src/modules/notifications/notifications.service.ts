@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { notFound } from '../../common/errors.js';
 import { type Page, pageArgs, toPage } from '../../common/pagination.js';
-import { TenantDb } from '../../database/tenant-db.js';
+import { TenantDb, type TenantTx } from '../../database/tenant-db.js';
+import type { Prisma } from '../../generated/prisma/client.js';
+import type { NotificationType } from '../../generated/prisma/enums.js';
 import type { Principal } from '../auth/principal.js';
 import type { NotificationDto, NotificationsQuery } from './notifications.dto.js';
 
@@ -9,6 +11,20 @@ import type { NotificationDto, NotificationsQuery } from './notifications.dto.js
 @Injectable()
 export class NotificationsService {
   constructor(private readonly db: TenantDb) {}
+
+  /** Runs inside the transaction of what happened. Never tells people about their own actions. */
+  async notify(
+    tx: TenantTx,
+    actor: Principal,
+    userIds: string[],
+    about: { type: NotificationType; requestId: string; data: Prisma.InputJsonObject },
+  ): Promise<void> {
+    const { tenantId } = actor;
+    const recipients = new Set(userIds.filter((userId) => userId !== actor.userId));
+    await tx.notification.createMany({
+      data: [...recipients].map((userId) => ({ ...about, tenantId, userId })),
+    });
+  }
 
   list({ tenantId, userId }: Principal, query: NotificationsQuery): Promise<Page<NotificationDto>> {
     const where = { tenantId, userId, ...(query.unread && { readAt: null }) };
@@ -25,7 +41,7 @@ export class NotificationsService {
           type: row.type,
           requestId: row.requestId,
           budgetId: row.budgetId,
-          data: row.data as Record<string, unknown>,
+          data: row.data as unknown as NotificationDto['data'],
           isRead: row.readAt !== null,
           createdAt: row.createdAt.toISOString(),
         })),

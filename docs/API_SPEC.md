@@ -2,7 +2,7 @@
 
 El contrato de referencia es el OpenAPI generado (`apps/api/openapi.json`, visible en Swagger). Este documento explica las reglas y describe también lo que aún no existe.
 
-**Implementado (fase 2):** autenticación, usuarios, equipos, categorías, empresa, avisos y auditoría completos; lectura de formularios, reglas, solicitudes y presupuestos. Lo que falta indica su fase con **[F3]** a **[F7]**.
+**Implementado (fases 2 y 3):** autenticación, usuarios, equipos, categorías, empresa, avisos y auditoría completos; crear, editar, enviar, cancelar y consultar solicitudes con sus adjuntos; lectura de formularios, reglas y presupuestos. Lo que falta indica su fase con **[F3]** a **[F7]**.
 
 ## Convenciones
 
@@ -127,18 +127,18 @@ Escritura con `settings.manage`.
 | Método y ruta | Acceso | Descripción |
 | --- | --- | --- |
 | `GET /requests` | Según alcance | Filtros `type`, `status`, `teamId`, `categoryId`, `requesterId`, `mine`, `from`, `to` (fecha del gasto), `search` y `sort` |
-| `POST /requests` **[F3]** | `requests.create` | Crea un borrador |
+| `POST /requests` | `requests.create` | Crea un borrador |
 | `GET /requests/:id` | Según alcance | Detalle |
-| `PATCH /requests/:id` **[F3]** | Solicitante | Edita |
-| `POST /requests/:id/submit` **[F3]** | Solicitante | Envía o reenvía |
-| `POST /requests/:id/cancel` **[F3]** | Solicitante; `finance.review` en compras aprobadas | Cancela. `comment` obligatorio si estaba aprobada |
+| `PATCH /requests/:id` | Solicitante | Edita |
+| `POST /requests/:id/submit` | Solicitante | Envía o reenvía |
+| `POST /requests/:id/cancel` | Solicitante; `finance.review` en compras aprobadas **[F5]** | Cancela. `comment` obligatorio si estaba aprobada |
 | `POST /requests/:id/decisions` **[F4]** | Quien pueda decidir | Aprueba, rechaza o devuelve |
 | `POST /requests/:id/close` **[F5]** | `finance.review` | Cierra una compra ejecutada |
-| `GET /requests/:id/history` **[F4]** | Según alcance | Eventos y comentarios en orden |
+| `GET /requests/:id/history` | Según alcance | Eventos en orden, con el comentario de cada decisión |
 | `POST /requests/:id/comments` **[F4]** | Según alcance | Añade un comentario |
-| `POST /requests/:id/attachments` **[F3]** | Solicitante | `multipart/form-data`: un archivo y `fieldKey` opcional |
-| `GET /requests/:id/attachments/:attachmentId` **[F3]** | Según alcance | Descarga |
-| `DELETE /requests/:id/attachments/:attachmentId` **[F3]** | Solicitante | Quita |
+| `POST /requests/:id/attachments` | Solicitante | `multipart/form-data`: un archivo y `fieldKey` opcional |
+| `GET /requests/:id/attachments/:attachmentId` | Según alcance | Descarga |
+| `DELETE /requests/:id/attachments/:attachmentId` | Solicitante | Quita |
 | `GET /approvals` **[F4]** | `requests.decide` o `finance.review` | Lo que **yo** puedo decidir ahora |
 
 `PATCH`, `submit`, `cancel`, `decisions` y `close` incluyen la `version` que vio el usuario.
@@ -162,7 +162,7 @@ Escritura con `settings.manage`.
 }
 ```
 
-En un borrador solo son obligatorios `type`, `categoryId`, `teamId` y `title`. El tipo no cambia después; la categoría sí, y con ella puede cambiar el formulario.
+En un borrador solo son obligatorios `type`, `categoryId`, `teamId` y `title`. El tipo no cambia después; la categoría sí, y con ella puede cambiar el formulario. Al guardar, el servidor pasa el borrador a la versión vigente y descarta las respuestas que ya no encajan; las obligatorias se exigen al enviar.
 
 ### Detalle
 
@@ -184,13 +184,13 @@ En un borrador solo son obligatorios `type`, `categoryId`, `teamId` y `title`. E
   "currentStep": { "id": "…", "type": "FINANCE", "assignee": null, "origin": "RULE" },
   "steps": [],
   "attachments": [],
-  "budget": { "id": "…", "availableMinor": 500000, "status": "SUFFICIENT" },
+  "budget": { "id": "…", "availableMinor": 500000, "neededMinor": 120000, "status": "SUFFICIENT" },
   "purchase": null,
-  "allowedActions": ["approve", "reject", "return", "comment"]
+  "allowedActions": ["cancel"]
 }
 ```
 
-`budget` y `allowedActions` llegan en la fase 4. `purchase` es `null` también cuando quien consulta no puede ver esa compra.
+`allowedActions` contiene hoy `edit`, `submit` y `cancel`; `approve`, `reject`, `return` y `comment` llegan en la fase 4. `purchase` es `null` también cuando quien consulta no puede ver esa compra.
 
 `budget.status`: `SUFFICIENT`, `INSUFFICIENT` o `MISSING`. `budget` es `null` si quien consulta no puede ver ese presupuesto.
 

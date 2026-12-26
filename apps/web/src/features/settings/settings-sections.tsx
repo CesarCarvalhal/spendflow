@@ -1,4 +1,7 @@
 import { ArrowRight } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { Pagination } from '@/components/shared/pagination';
 import { Panel } from '@/components/shared/panel';
 import { QueryState } from '@/components/shared/states';
 import { StatusBadge } from '@/components/shared/status-badge';
@@ -14,7 +17,16 @@ import {
 } from '@/lib/api/hooks';
 import type { OrganizationUser } from '@/lib/api/types';
 import { formatDateTime, formatWholeMoney } from '@/lib/format';
-import { GRANTED_LABELS, ROLE_LABELS, STEP_LABELS, TYPE_LABELS } from '@/lib/labels';
+import {
+  actionLabel,
+  actorName,
+  GRANTED_LABELS,
+  ROLE_LABELS,
+  STEP_LABELS,
+  TYPE_LABELS,
+} from '@/lib/labels';
+
+const AUDIT_PAGE_SIZE = 20;
 
 const USER_STATUS: Record<OrganizationUser['status'], string> = {
   ACTIVE: 'Activo',
@@ -185,38 +197,57 @@ export function ApprovalRulesSection() {
 }
 
 export function AuditSection() {
-  const events = useAuditEvents();
+  const [page, setPage] = useState(1);
+  const events = useAuditEvents(page, AUDIT_PAGE_SIZE);
   return (
     <Panel title="Auditoría" flush>
       <QueryState query={events}>
-        {(items) =>
+        {({ items, total }) =>
           items.length === 0 ? (
             <p className="p-5 text-sm text-muted-foreground">Todavía no hay actividad.</p>
           ) : (
-            <ol className="divide-y">
-              {items.map((event) => (
-                <li
-                  key={event.id}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 text-sm"
-                >
-                  <div className="min-w-0 flex-1 basis-60">
-                    <p className="truncate">
-                      <span className="font-medium">{event.actor.name}</span> {event.summary}
-                    </p>
-                    <time dateTime={event.at} className="text-xs text-muted-foreground">
-                      {formatDateTime(event.at)}
-                    </time>
-                  </div>
-                  {event.fromStatus && event.toStatus && event.fromStatus !== event.toStatus && (
-                    <span className="flex items-center gap-2">
-                      <StatusBadge status={event.fromStatus} />
-                      <ArrowRight aria-label="pasa a" className="size-3.5 text-muted-foreground" />
-                      <StatusBadge status={event.toStatus} />
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ol>
+            <>
+              <ol className="divide-y">
+                {items.map((event) => (
+                  <li
+                    key={event.id}
+                    className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 text-sm"
+                  >
+                    <div className="min-w-0 flex-1 basis-60">
+                      <p>
+                        <span className="font-medium">{actorName(event.actor)}</span>{' '}
+                        {actionLabel(event.action)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        <time dateTime={event.createdAt}>{formatDateTime(event.createdAt)}</time>
+                        {event.entityType === 'request' && (
+                          <>
+                            {' · '}
+                            <Link
+                              to={`/requests/${event.entityId}`}
+                              className="underline underline-offset-4 hover:text-foreground"
+                            >
+                              Ver solicitud
+                            </Link>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                    {event.fromStatus && event.toStatus && event.fromStatus !== event.toStatus && (
+                      <span className="flex items-center gap-2">
+                        <StatusBadge status={event.fromStatus} />
+                        <ArrowRight
+                          aria-label="pasa a"
+                          className="size-3.5 text-muted-foreground"
+                        />
+                        <StatusBadge status={event.toStatus} />
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              <Pagination page={page} pageSize={AUDIT_PAGE_SIZE} total={total} onChange={setPage} />
+            </>
           )
         }
       </QueryState>

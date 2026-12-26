@@ -35,6 +35,16 @@ export interface Reply {
   headers: Headers;
 }
 
+async function toReply(response: Response): Promise<Reply> {
+  const text = await response.text();
+  const isJson = response.headers.get('content-type')?.includes('json');
+  return {
+    status: response.status,
+    body: text && isJson ? JSON.parse(text) : text || undefined,
+    headers: response.headers,
+  };
+}
+
 /** A browser with its own cookie. */
 export class Client {
   cookie = '';
@@ -47,23 +57,27 @@ export class Client {
     body?: unknown,
     headers: Record<string, string> = {},
   ): Promise<Reply> {
-    const response = await fetch(`${this.url}/api/v1${path}`, {
+    const response = await this.fetch(path, {
       method,
-      headers: {
-        ...(this.cookie && { cookie: this.cookie }),
-        ...(body !== undefined && { 'content-type': 'application/json' }),
-        ...headers,
-      },
+      headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const [setCookie] = response.headers.getSetCookie();
     if (setCookie) this.cookie = setCookie.split(';')[0] ?? '';
-    const text = await response.text();
-    return {
-      status: response.status,
-      body: text ? JSON.parse(text) : undefined,
-      headers: response.headers,
-    };
+    return toReply(response);
+  }
+
+  async upload(path: string, form: FormData): Promise<Reply> {
+    return toReply(await this.fetch(path, { method: 'POST', body: form }));
+  }
+
+  download = (path: string) => this.fetch(path);
+
+  private fetch(path: string, init: RequestInit = {}): Promise<Response> {
+    return fetch(`${this.url}/api/v1${path}`, {
+      ...init,
+      headers: { ...(this.cookie && { cookie: this.cookie }), ...(init.headers as object) },
+    });
   }
 
   get = (path: string) => this.send('GET', path);

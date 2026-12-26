@@ -3,6 +3,7 @@ import { IsBoolean, IsIn, IsOptional, IsUUID } from 'class-validator';
 import { IsName, RefDto, ToBoolean } from '../../common/dto.js';
 import { PageQuery } from '../../common/pagination.js';
 import { RequestType, StepType } from '../../generated/prisma/enums.js';
+import { FormFieldDto } from './form-field.dto.js';
 
 export class CategoriesQuery extends PageQuery {
   @ApiPropertyOptional({ description: 'Only has effect with `settings.manage`.' })
@@ -73,8 +74,8 @@ export class FormVersionDto {
   @ApiProperty()
   isCurrent!: boolean;
 
-  @ApiProperty({ type: [Object], description: 'Described in docs/DATABASE.md, `form_versions`.' })
-  fields!: object[];
+  @ApiProperty({ type: [FormFieldDto] })
+  fields!: FormFieldDto[];
 
   @ApiProperty()
   publishedBy!: RefDto;

@@ -9,7 +9,7 @@ import { TenantDb, type TenantTx } from '../../database/tenant-db.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { Principal } from '../auth/principal.js';
 import { budgetTotals } from './budget-totals.js';
-import type { BudgetDto, BudgetsQuery } from './budgets.dto.js';
+import type { BudgetDto, BudgetImpactDto, BudgetsQuery } from './budgets.dto.js';
 
 const SEES_ALL_BUDGETS: Permission[] = ['finance.review', 'budgets.manage'];
 
@@ -54,6 +54,46 @@ export class BudgetsService {
       if (!budget) throw notFound();
       return budget;
     });
+  }
+
+  canSee(tx: TenantTx, user: Principal, id: string): Promise<boolean> {
+    return tx.budget.count({ where: { ...visibleBudgets(user), id } }).then((count) => count > 0);
+  }
+
+  /** Where a request would be charged, and whether it fits there today. */
+  async getImpact(
+    tx: TenantTx,
+    tenantId: string,
+    request: { teamId: string; spendDate: Date; amountMinor: number; purchaseId: string | null },
+  ): Promise<BudgetImpactDto> {
+    const { teamId, spendDate, amountMinor, purchaseId } = request;
+    let committedMinor = 0;
+    let where: Prisma.BudgetWhereInput = {
+      tenantId,
+      teamId,
+      startsOn: { lte: spendDate },
+      endsOn: { gte: spendDate },
+    };
+    if (purchaseId) {
+      // A linked expense goes to the budget of its purchase, whatever its date.
+      const entries = await tx.budgetEntry.findMany({
+        where: { tenantId, purchaseId, type: { in: ['COMMIT', 'RELEASE'] } },
+      });
+      committedMinor = entries.reduce(
+        (total, { type, amountMinor }) =>
+          type === 'COMMIT' ? total + toMinor(amountMinor) : total - toMinor(amountMinor),
+        0,
+      );
+      where = { tenantId, id: { in: entries.map(({ budgetId }) => budgetId) } };
+    }
+    const row = await tx.budget.findFirst({ where, include });
+    const [budget] = row ? await this.withTotals(tx, tenantId, [row]) : [];
+    const neededMinor = Math.max(0, amountMinor - committedMinor);
+    if (!budget) return { id: null, availableMinor: 0, neededMinor, status: 'MISSING' };
+    const { id, availableMinor } = budget;
+    // An overrun budget does not stop what was already committed.
+    const fits = neededMinor === 0 || neededMinor <= availableMinor;
+    return { id, availableMinor, neededMinor, status: fits ? 'SUFFICIENT' : 'INSUFFICIENT' };
   }
 
   /** One query for the whole page. */

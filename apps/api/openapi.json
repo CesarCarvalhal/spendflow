@@ -1793,6 +1793,45 @@
         "tags": [
           "requests"
         ]
+      },
+      "post": {
+        "operationId": "RequestsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
       }
     },
     "/api/v1/requests/{id}": {
@@ -1818,6 +1857,384 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      },
+      "patch": {
+        "operationId": "RequestsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/v1/requests/{id}/submit": {
+      "post": {
+        "operationId": "RequestsController_submit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/v1/requests/{id}/cancel": {
+      "post": {
+        "operationId": "RequestsController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/v1/requests/{id}/history": {
+      "get": {
+        "operationId": "RequestsController_history",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestEventPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/v1/requests/{id}/attachments": {
+      "post": {
+        "operationId": "RequestsController_addAttachment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "fieldKey": {
+                    "type": "string",
+                    "description": "Key of the `FILE` field it answers."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestAttachmentDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/v1/requests/{id}/attachments/{attachmentId}": {
+      "get": {
+        "operationId": "RequestsController_download",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "attachmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      },
+      "delete": {
+        "operationId": "RequestsController_removeAttachment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "attachmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
           },
           "default": {
             "description": "Any error",
@@ -2955,6 +3372,190 @@
           "total"
         ]
       },
+      "FieldType": {
+        "type": "string",
+        "enum": [
+          "TEXT",
+          "TEXTAREA",
+          "NUMBER",
+          "MONEY",
+          "DATE",
+          "SELECT",
+          "MULTI_SELECT",
+          "BOOLEAN",
+          "FILE"
+        ]
+      },
+      "FieldOptionDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ]
+      },
+      "FieldValidationDto": {
+        "type": "object",
+        "properties": {
+          "min": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "max": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        }
+      },
+      "ConditionOperator": {
+        "type": "string",
+        "enum": [
+          "EQUALS",
+          "NOT_EQUALS",
+          "CONTAINS"
+        ]
+      },
+      "FieldConditionDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Key of an earlier field."
+          },
+          "operator": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConditionOperator"
+              }
+            ]
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "field",
+          "operator",
+          "value"
+        ]
+      },
+      "FormFieldDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "f_8kd2"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FieldType"
+              }
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "defaultValue": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "nullable": true
+          },
+          "options": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldOptionDto"
+            }
+          },
+          "validation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FieldValidationDto"
+              }
+            ]
+          },
+          "visibleWhen": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FieldConditionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "type",
+          "label",
+          "description",
+          "required",
+          "defaultValue",
+          "options",
+          "validation",
+          "visibleWhen"
+        ]
+      },
       "FormVersionDto": {
         "type": "object",
         "properties": {
@@ -2973,10 +3574,9 @@
             "type": "boolean"
           },
           "fields": {
-            "description": "Described in docs/DATABASE.md, `form_versions`.",
             "type": "array",
             "items": {
-              "type": "object"
+              "$ref": "#/components/schemas/FormFieldDto"
             }
           },
           "publishedBy": {
@@ -3287,6 +3887,65 @@
           "total"
         ]
       },
+      "CreateRequestDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "supplier": {
+            "type": "string",
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "number",
+            "nullable": true,
+            "example": 120000
+          },
+          "spendDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Expected in purchases, real in expenses."
+          },
+          "purchaseId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Approved purchase that this expense pays for."
+          },
+          "customValues": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Answers to the custom fields, by key. Replaces all the previous ones."
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestType"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "categoryId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "teamId",
+          "categoryId"
+        ]
+      },
       "RequestFormVersionDto": {
         "type": "object",
         "properties": {
@@ -3304,7 +3963,7 @@
           "fields": {
             "type": "array",
             "items": {
-              "type": "object"
+              "$ref": "#/components/schemas/FormFieldDto"
             }
           }
         },
@@ -3452,6 +4111,53 @@
           "title"
         ]
       },
+      "BudgetStatus": {
+        "type": "string",
+        "enum": [
+          "SUFFICIENT",
+          "INSUFFICIENT",
+          "MISSING"
+        ]
+      },
+      "BudgetImpactDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "availableMinor": {
+            "type": "number",
+            "description": "0 without a budget."
+          },
+          "neededMinor": {
+            "type": "number",
+            "description": "What the request takes from the available amount: only the excess in linked expenses."
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BudgetStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "availableMinor",
+          "neededMinor",
+          "status"
+        ]
+      },
+      "RequestAction": {
+        "type": "string",
+        "enum": [
+          "edit",
+          "submit",
+          "cancel"
+        ]
+      },
       "RequestDetailDto": {
         "type": "object",
         "properties": {
@@ -3533,7 +4239,8 @@
             "$ref": "#/components/schemas/RequestFormVersionDto"
           },
           "customValues": {
-            "type": "object"
+            "type": "object",
+            "additionalProperties": true
           },
           "steps": {
             "description": "Steps of every round, in order.",
@@ -3557,6 +4264,22 @@
                 "$ref": "#/components/schemas/LinkedPurchaseDto"
               }
             ]
+          },
+          "budget": {
+            "nullable": true,
+            "description": "Only while it is not resolved and has amount and date. Null also when the person cannot see that budget.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BudgetImpactDto"
+              }
+            ]
+          },
+          "allowedActions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestAction"
+            }
           }
         },
         "required": [
@@ -3581,7 +4304,156 @@
           "customValues",
           "steps",
           "attachments",
-          "purchase"
+          "purchase",
+          "budget",
+          "allowedActions"
+        ]
+      },
+      "UpdateRequestDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "supplier": {
+            "type": "string",
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "number",
+            "nullable": true,
+            "example": 120000
+          },
+          "spendDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Expected in purchases, real in expenses."
+          },
+          "purchaseId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Approved purchase that this expense pays for."
+          },
+          "customValues": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Answers to the custom fields, by key. Replaces all the previous ones."
+          },
+          "version": {
+            "type": "number",
+            "description": "The one the person was looking at."
+          },
+          "title": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "categoryId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "RequestVersionDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "description": "The one the person was looking at."
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "RequestEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "example": "request.returned"
+          },
+          "actor": {
+            "nullable": true,
+            "description": "Null when the system did it.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefDto"
+              }
+            ]
+          },
+          "fromStatus": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestStatus"
+              }
+            ]
+          },
+          "toStatus": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestStatus"
+              }
+            ]
+          },
+          "comment": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "actor",
+          "fromStatus",
+          "toStatus",
+          "comment",
+          "createdAt"
+        ]
+      },
+      "RequestEventPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestEventDto"
+            }
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
         ]
       },
       "BudgetDto": {
@@ -3675,6 +4547,18 @@
           "BUDGET_THRESHOLD_REACHED"
         ]
       },
+      "NotificationDataDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Title of the request, or name of the budget."
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
       "NotificationDto": {
         "type": "object",
         "properties": {
@@ -3700,8 +4584,7 @@
             "nullable": true
           },
           "data": {
-            "type": "object",
-            "description": "The minimum needed to show it."
+            "$ref": "#/components/schemas/NotificationDataDto"
           },
           "isRead": {
             "type": "boolean"
@@ -3766,11 +4649,16 @@
           "INVALID_CREDENTIALS",
           "FORBIDDEN",
           "NOT_FOUND",
+          "VERSION_CONFLICT",
           "INVALID_TRANSITION",
+          "FORM_OUTDATED",
+          "PURCHASE_NOT_AVAILABLE",
           "ACCOUNT_SHARED",
           "LAST_ADMIN",
           "DUPLICATE_VALUE",
           "TOKEN_EXPIRED",
+          "FILE_TOO_LARGE",
+          "UNSUPPORTED_FILE_TYPE",
           "RATE_LIMITED",
           "INTERNAL_ERROR"
         ]

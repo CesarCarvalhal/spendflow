@@ -41,15 +41,14 @@ Queda para su fase, y la interfaz no muestra botones que aún no funcionen:
 
 | Qué falta | Fase |
 | --- | --- |
-| Pantallas de acceso e invitación, y conexión con la API | 3 |
-| Detalle de equipo (`/team/:id`) | 3 |
-| Formulario por pasos con campos configurables y descarga de adjuntos | 3 |
-| Cerrar una compra | 5 |
+| Decidir, comentar y bandeja de pendientes | 4 |
+| Cerrar una compra, gráficos y lo pendiente de aprobar en presupuestos | 5 |
 | Editar usuarios, equipos, presupuestos y configuración | 6 |
+| Selector de perfiles | 7 |
 
 ## Fase 2 · Backend y base de datos
 
-**Estado (26-12-2026):** implementada y probada en local. Es solo de API: la web sigue con datos ficticios y se conecta en la fase 3, cuando se puedan crear solicitudes. Conectarla antes la dejaría a medias entre datos reales y ficticios.
+**Estado (26-12-2026):** implementada y probada en local. Es solo de API; la web se conectó en la fase 3.
 
 - **Primero:** migración que separa la cuenta (`users`) de la pertenencia (`memberships`), con su RLS y pruebas.
 - Acceso, cambio de empresa, usuarios, equipos, permisos, avisos, auditoría y resto del modelo de datos.
@@ -60,8 +59,13 @@ Queda para su fase, y la interfaz no muestra botones que aún no funcionen:
 
 ## Fase 3 · Solicitudes y formularios dinámicos
 
+**Estado (26-12-2026):** implementada y probada en local. La web usa la API real y ya no hay datos ficticios. Revisado a mano: un gasto y una compra de principio a fin, borrador, edición de una devuelta, cancelación, adjuntos no válidos, cambio de empresa y enlaces de contraseña.
+
 - Pantallas de acceso e invitación, y conexión de la web con la API de la fase 2.
 - Formulario por pasos, campos definidos en el backend, borradores, adjuntos, filtros y cancelación.
+- Adelantado de la fase 4, porque el detalle lo necesita: `allowedActions`, historial y efecto en el presupuesto.
+
+Queda para la fase 5 cancelar una compra ya aprobada, porque libera presupuesto.
 
 **Hecho cuando:** una compra y un gasto se crean, envían y consultan contra la API real.
 
@@ -128,9 +132,7 @@ Hay una propuesta para cada una. La columna «Antes de» indica cuándo hace fal
 | ID | Decisión | Propuesta | Si se cambia después | Antes de |
 | --- | --- | --- | --- | --- |
 | D-1 | ¿Presupuesto por equipo y periodo, o también por categoría? | Equipo y periodo | **Caro**: cambia imputación y restricciones | Fase 5 |
-| D-4 | ¿Importes con impuestos incluidos? | Sí, sin desglose | Medio | Fase 3 |
 | D-7 | ¿Se puede aprobar sin presupuesto suficiente? | Solo finanzas, con comentario | Fácil | Fase 5 |
-| D-11 | ¿Dónde se aloja y dónde van los archivos? | Una instancia y disco persistente | Medio | Fase 3 |
 | D-12 | ¿Cuánto se conservan los datos personales? | Consultarlo con asesoría legal | Medio | Fase 8 |
 | D-15 | ¿Se añade una librería de gráficos? | La que usa shadcn/ui (Recharts), cargada solo en presupuestos | Fácil | Fase 5 |
 | D-13 | ¿Un administrador puede aprobar lo suyo? | No, aunque tenga «acceso completo» | Fácil | Fase 4 |
@@ -141,11 +143,13 @@ Hay una propuesta para cada una. La columna «Antes de» indica cuándo hace fal
 | --- | --- | --- |
 | D-2 | Las empresas se crean con un comando interno, sin registro público | 26-12-2026 |
 | D-3 | Una sola divisa por empresa | 26-12-2026 |
+| D-4 | Importes con impuestos incluidos, sin desglose | 26-12-2026 |
 | D-5 | Sin correos en la primera versión: el enlace se copia a mano | 26-12-2026 |
 | D-6 | Lo pendiente no reserva presupuesto, como fija el plan maestro | 26-12-2026 |
 | D-8 | Se aprueban las [dependencias extra](ARCHITECTURE.md#dependencias-fuera-del-stack-indicado) | 26-12-2026 |
 | D-9 | Una persona puede pertenecer a varias empresas | 26-12-2026 |
 | D-10 | `class-validator` en la API y Zod en el frontend y los campos personalizados | 26-12-2026 |
+| D-11 | Adjuntos en el disco del servidor y una sola instancia de la API; el proveedor se elige en la fase 8 | 26-12-2026 |
 | D-14 | Prisma 7.10, con versión fijada ([motivo](ARCHITECTURE.md#versiones)) | 26-12-2026 |
 
 ## Riesgos
@@ -168,7 +172,6 @@ Hay una propuesta para cada una. La columna «Antes de» indica cuándo hace fal
 | Prisma lanza en paralelo las consultas de un `include` sobre una conexión y `pg` avisa de que dejará de admitirlo en su versión 9 | Bajo | Hoy funciona: `pg` las pone en cola. No subir a `pg` 9 sin que Prisma lo corrija |
 | Prisma 7 deja de ser la versión principal | Medio | Acceso a datos concentrado en servicios; soporte hasta junio de 2028 |
 | Constructor de formularios crece sin límite | Medio | Tipos cerrados y una sola condición por campo |
-| La interfaz con datos ficticios se aleja de la API real | Medio | Fixtures con la forma de API_SPEC; se sustituyen por los tipos generados en cada fase |
 | Adjuntos maliciosos | Medio | Tipo real, descarga forzada; sin antivirus por ahora |
 | `openapi-typescript` 7 declara TypeScript 5 y usamos el 6 | Bajo | Genera bien los tipos; pnpm muestra un aviso. Revisar al actualizar |
 | Validación duplicada en DTO y Zod | Bajo | Tipos generados y la API como autoridad |

@@ -1,8 +1,10 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { CircleAlert, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ApiError } from '@/lib/api/client';
 
 export function EmptyState({
   icon: Icon,
@@ -77,4 +79,40 @@ export function QueryState<T>({
   if (query.data !== undefined) return children(query.data);
   if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />;
   return loading;
+}
+
+/** The same for a page about one thing, which may not exist or be out of reach. */
+export function DetailState<T>({
+  query,
+  icon,
+  title,
+  back,
+  children,
+}: {
+  query: Pick<UseQueryResult<T>, 'data' | 'error' | 'refetch'>;
+  icon: LucideIcon;
+  title: string;
+  back: { to: string; label: string };
+  children: (data: T) => ReactNode;
+}) {
+  const { data, error } = query;
+  if (data !== undefined) return children(data);
+  if (!error) return <LoadingRows rows={6} />;
+  // Whatever is not an id gets a 400.
+  if (!(error instanceof ApiError) || ![400, 404].includes(error.status)) {
+    return <ErrorState onRetry={() => void query.refetch()} />;
+  }
+  return (
+    <EmptyState
+      icon={icon}
+      wholePage
+      title={title}
+      description="Puede que no exista o que no tengas acceso."
+      action={
+        <Button asChild variant="outline">
+          <Link to={back.to}>{back.label}</Link>
+        </Button>
+      }
+    />
+  );
 }

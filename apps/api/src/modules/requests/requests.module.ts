@@ -1,35 +1,16 @@
-import { Controller, Get, Module, Param, ParseUUIDPipe, Query } from '@nestjs/common';
-import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import { ApiPageResponse, type Page } from '../../common/pagination.js';
-import { Authenticated } from '../auth/access.js';
-import { CurrentUser, type Principal } from '../auth/principal.js';
-import { RequestDetailDto, RequestsQuery, RequestSummaryDto } from './requests.dto.js';
+import { Module } from '@nestjs/common';
+import { BudgetsModule } from '../budgets/budgets.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { SettingsModule } from '../settings/settings.module.js';
+import { AttachmentsService } from './attachments.service.js';
+import { RequestWorkflowService } from './request-workflow.service.js';
+import { RequestsController } from './requests.controller.js';
 import { RequestsService } from './requests.service.js';
+import { StorageService } from './storage.service.js';
 
-@ApiTags('requests')
-@Controller('requests')
-@Authenticated()
-export class RequestsController {
-  constructor(private readonly requests: RequestsService) {}
-
-  @Get()
-  @ApiPageResponse(RequestSummaryDto)
-  list(
-    @CurrentUser() user: Principal,
-    @Query() query: RequestsQuery,
-  ): Promise<Page<RequestSummaryDto>> {
-    return this.requests.list(user, query);
-  }
-
-  @Get(':id')
-  @ApiOkResponse({ type: RequestDetailDto })
-  get(
-    @CurrentUser() user: Principal,
-    @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<RequestDetailDto> {
-    return this.requests.get(user, id);
-  }
-}
-
-@Module({ controllers: [RequestsController], providers: [RequestsService] })
+@Module({
+  imports: [BudgetsModule, NotificationsModule, SettingsModule],
+  controllers: [RequestsController],
+  providers: [RequestsService, RequestWorkflowService, AttachmentsService, StorageService],
+})
 export class RequestsModule {}

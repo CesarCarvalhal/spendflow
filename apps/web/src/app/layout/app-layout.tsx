@@ -1,20 +1,20 @@
 import { Suspense, useEffect, useRef } from 'react';
-import { Outlet, useLocation } from 'react-router';
+import { Navigate, Outlet, useLocation } from 'react-router';
 import { LoadingRows } from '@/components/shared/states';
-import { useSession } from '@/lib/api/hooks';
-import { DemoBar } from './demo-bar';
+import { useOptionalSession } from '@/lib/api/hooks';
 import { Header } from './header';
 import { SidebarContent } from './sidebar';
 
 function Shell() {
-  const { demoMode } = useSession();
-  const { pathname } = useLocation();
+  const session = useOptionalSession();
+  const { pathname, search } = useLocation();
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (main.current) main.current.scrollTop = 0;
   }, [pathname]);
 
+  if (!session) return <Navigate to="/login" replace state={{ from: pathname + search }} />;
   return (
     <div className="flex h-dvh">
       <a
@@ -28,7 +28,6 @@ function Shell() {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header>
-          {demoMode && <DemoBar />}
           <Header />
         </header>
         <main

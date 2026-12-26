@@ -65,8 +65,7 @@ spendflow/
 │  │  │  │  ├─ auth/
 │  │  │  │  ├─ organization/   # usuarios, equipos, permisos
 │  │  │  │  ├─ settings/       # formularios, categorías, reglas
-│  │  │  │  ├─ requests/       # solicitudes, decisiones, comentarios
-│  │  │  │  ├─ attachments/
+│  │  │  │  ├─ requests/       # solicitudes, adjuntos, decisiones, comentarios
 │  │  │  │  ├─ budgets/
 │  │  │  │  ├─ notifications/
 │  │  │  │  ├─ audit/
@@ -79,9 +78,8 @@ spendflow/
 │        ├─ app/               # rutas, proveedores, layout
 │        ├─ components/ui/     # shadcn/ui
 │        ├─ components/shared/ # piezas propias: estados, listas, barras
-│        ├─ features/          # overview, requests, budgets, team, settings
-│        ├─ lib/               # hooks de datos, formato, textos
-│        └─ mocks/             # datos ficticios; desaparece al conectar la API
+│        ├─ features/          # auth, overview, requests, budgets, team, settings
+│        └─ lib/               # cliente de la API, hooks de datos, formato, textos
 ├─ packages/
 │  └─ shared/                  # enums, permisos por rol, campos personalizados
 ├─ e2e/                        # Playwright
@@ -111,7 +109,6 @@ No hay repositorios genéricos, CQRS ni bus de eventos: Prisma ya es la capa de 
 
 ```mermaid
 flowchart LR
-    attachments --> requests
     requests --> budgets
     requests --> settings
     requests --> organization
@@ -169,7 +166,7 @@ Las pocas tablas globales están en [DATABASE.md](DATABASE.md#tablas-globales).
 | Contrato | Swagger, generado desde los DTO |
 | Tipos del frontend | Generados desde Swagger |
 | Ayuda inmediata en formularios | Zod en `web`, tipado contra los tipos generados |
-| Campos personalizados | Un único esquema Zod construido en `packages/shared`, usado en ambos lados |
+| Campos personalizados | Un único esquema Zod construido en `packages/shared` (`checkCustomValues`), usado en ambos lados |
 | Reglas de negocio | **Solo** en la API |
 
 Queda una duplicación consciente: longitudes y obligatoriedad existen en el DTO y en Zod. Es el precio de usar `class-validator` y Zod a la vez. NestJS 12 admite validar con esquemas estándar, lo que permitiría usar solo Zod, pero se decidió mantener ambos. **[D-10]**
@@ -198,7 +195,7 @@ Se usa el aislamiento por defecto de PostgreSQL con bloqueo de filas (`SELECT �
 - Suben y bajan **a través de la API**, que comprueba el acceso. Nunca hay URL públicas.
 - Se valida tamaño, tipo permitido y contenido real, no solo la extensión.
 - Se guardan con nombre generado y se descargan con `Content-Disposition: attachment` y `nosniff`.
-- `StorageService` empieza sobre un volumen en disco. Con más de una instancia de la API hará falta almacenamiento de objetos. **[D-11]**
+- `StorageService` guarda en el disco del servidor, en `UPLOADS_DIR`, que en producción debe ser un volumen persistente. Con más de una instancia de la API hará falta almacenamiento de objetos. **[D-11]**
 - El archivo se escribe antes que su fila. Si la fila falla se borra; si también falla eso, queda un huérfano inofensivo que limpia una tarea manual.
 - No hay antivirus en la primera versión.
 
@@ -226,7 +223,8 @@ Cada visitante obtiene una empresa ficticia nueva con datos de ejemplo. Entre vi
 
 ## Frontend
 
-- **Datos ficticios (temporal):** `lib/api/hooks.ts` es la única puerta a los datos. Hoy llama a `mocks/server.ts`, que imita permisos, pasos y presupuesto en memoria y se reinicia al recargar. No es una referencia de las reglas: eso son WORKFLOWS y PERMISSIONS.
+- **Datos:** `lib/api/hooks.ts` es la única puerta a la API. Rutas, cuerpos y respuestas se comprueban contra los tipos generados.
+- **Sesión caducada:** cualquier `401` vacía la sesión guardada y lleva a la entrada, que después devuelve a la página pedida. Lo que no se había guardado en un formulario se pierde.
 - **Estado del servidor:** TanStack Query, con claves por funcionalidad. Al cambiar de usuario o cerrar sesión se vacía la caché.
 - **Formularios:** React Hook Form con Zod. **Filtros y página:** en la URL.
 - **Estado global:** ninguno aparte de sesión y caché; no se añade librería.
@@ -253,7 +251,7 @@ La base de datos no se simula: RLS, bloqueos y restricciones son justo lo que ha
 - Las migraciones se ejecutan como paso separado del despliegue, no al arrancar la API.
 - `/health/live` y `/health/ready` para comprobaciones.
 - Swagger está desactivado en producción por defecto.
-- El proveedor de alojamiento está por decidir. **[D-11]**
+- Una sola instancia de la API con disco persistente. El proveedor se elige en la fase 8. **[D-11]**
 
 ## Coste de calcular los totales
 

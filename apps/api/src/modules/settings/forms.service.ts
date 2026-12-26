@@ -2,9 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { toRef } from '../../common/dto.js';
 import { notFound } from '../../common/errors.js';
 import { type Page, type PageQuery, pageArgs, toPage } from '../../common/pagination.js';
-import { TenantDb } from '../../database/tenant-db.js';
+import { TenantDb, type TenantTx } from '../../database/tenant-db.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import type { RequestType } from '../../generated/prisma/enums.js';
 import type { Principal } from '../auth/principal.js';
+import type { FormFieldDto } from './form-field.dto.js';
 import type { FormDto, FormsQuery, FormVersionDto, ResolveFormQuery } from './settings.dto.js';
 
 const versionInclude = {
@@ -18,7 +20,7 @@ const toVersionDto = (
   formId: row.formId,
   version: row.version,
   isCurrent: row.isCurrent,
-  fields: row.fields as object[],
+  fields: row.fields as unknown as FormFieldDto[],
   publishedBy: { id: row.publishedBy.userId, name: row.publishedBy.name },
   createdAt: row.createdAt.toISOString(),
 });
@@ -51,7 +53,7 @@ export class FormsService {
           isDefault: form.isDefault,
           isActive: form.isActive,
           version: form.versions[0]?.version ?? 0,
-          fieldCount: (form.versions[0]?.fields as object[] | undefined)?.length ?? 0,
+          fieldCount: (form.versions[0]?.fields as unknown[] | undefined)?.length ?? 0,
           categories: form.categories.map(({ category }) => toRef(category)),
         })),
         total,
@@ -79,26 +81,35 @@ export class FormsService {
     });
   }
 
-  /** The active form assigned to the category or, without one, the default of that type. */
   resolve({ tenantId }: Principal, query: ResolveFormQuery): Promise<FormVersionDto> {
-    const { type: requestType, categoryId } = query;
+    const { type, categoryId } = query;
     return this.db.run(tenantId, async (tx) => {
       const category = await tx.category.findUnique({
         where: { tenantId_id: { tenantId, id: categoryId }, archivedAt: null },
       });
       if (!category) throw notFound();
-      const assigned = await tx.formCategory.findUnique({
-        where: {
-          tenantId_requestType_categoryId: { tenantId, requestType, categoryId },
-          form: { isActive: true },
-        },
-      });
-      const form = assigned ? { id: assigned.formId } : { isDefault: true };
-      const version = await tx.formVersion.findFirstOrThrow({
-        where: { tenantId, isCurrent: true, form: { requestType, ...form } },
-        include: versionInclude,
-      });
-      return toVersionDto(version);
+      return this.findCurrent(tx, tenantId, type, categoryId);
     });
+  }
+
+  /** The active form assigned to the category or, without one, the default of that type. */
+  async findCurrent(
+    tx: TenantTx,
+    tenantId: string,
+    requestType: RequestType,
+    categoryId: string,
+  ): Promise<FormVersionDto> {
+    const assigned = await tx.formCategory.findUnique({
+      where: {
+        tenantId_requestType_categoryId: { tenantId, requestType, categoryId },
+        form: { isActive: true },
+      },
+    });
+    const form = assigned ? { id: assigned.formId } : { isDefault: true };
+    const version = await tx.formVersion.findFirstOrThrow({
+      where: { tenantId, isCurrent: true, form: { requestType, ...form } },
+      include: versionInclude,
+    });
+    return toVersionDto(version);
   }
 }

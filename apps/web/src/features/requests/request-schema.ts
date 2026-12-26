@@ -1,10 +1,10 @@
+import { checkCustomValues, type FormField } from '@spendflow/shared';
+import type { FieldErrors, Resolver } from 'react-hook-form';
 import { z } from 'zod';
+import type { ApiError } from '@/lib/api/client';
 import type { RequestDetail, RequestInput, RequestType } from '@/lib/api/types';
 import { parseMoney, toMoneyInput } from '@/lib/format';
-
-const MAX_FILES = 10;
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
-export const FILE_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
+import { type FieldInput, fromInputs, issueMessage, toInputs } from './field-values';
 
 const today = () => new Date().toLocaleDateString('sv-SE');
 const optionalText = (max: number) =>
@@ -14,7 +14,6 @@ const optionalText = (max: number) =>
     .max(max, `Usa como máximo ${max} caracteres.`)
     .transform((text) => text || null);
 
-/** Quick help while typing. The API validates again and has the last word. */
 const draftSchema = z.object({
   title: z.string().trim().min(1, 'Escribe un título.').max(120, 'Usa como máximo 120 caracteres.'),
   description: optionalText(2000),
@@ -35,37 +34,87 @@ const draftSchema = z.object({
   }),
   spendDate: z.string().transform((date) => date || null),
   purchaseId: z.string().transform((id) => id || null),
-  attachments: z
-    .array(
-      z.object({
-        fileName: z
-          .string()
-          .refine(
-            (name) => FILE_EXTENSIONS.includes(name.split('.').at(-1)?.toLowerCase() ?? ''),
-            'Solo se admiten PDF, JPG, PNG y WebP.',
-          ),
-        sizeBytes: z.number().max(MAX_FILE_BYTES, 'Cada archivo puede ocupar hasta 10 MB.'),
-      }),
-    )
-    .max(MAX_FILES, `Adjunta como máximo ${MAX_FILES} archivos.`),
 });
 
-export type RequestFormValues = z.input<typeof draftSchema>;
-export type RequestFormResult = z.output<typeof draftSchema>;
+export type RequestFormValues = z.input<typeof draftSchema> & {
+  customValues: Record<string, FieldInput>;
+};
 
-export function requestSchema(type: RequestType, submit: boolean) {
-  if (!submit) return draftSchema;
-  return draftSchema.superRefine((values, context) => {
-    const require = (path: keyof RequestFormValues, message: string) =>
-      context.addIssue({ code: 'custom', path: [path], message });
-    if (values.amount === null) require('amount', 'Escribe el importe.');
-    if (!values.supplier) require('supplier', 'Escribe el proveedor.');
-    if (!values.spendDate) require('spendDate', 'Elige la fecha.');
-    else if (type === 'EXPENSE' && values.spendDate > today()) {
-      require('spendDate', 'La fecha de un gasto no puede ser futura.');
-    }
-  });
+export interface RequestFormContext {
+  type: RequestType;
+  /** Of the form that the saved draft uses. Empty until there is one. */
+  fields: FormField[];
+  fileCounts: Record<string, number>;
 }
+
+/** Messages by path, such as `amount` or `customValues.f_dest`. */
+export type RequestErrors = Record<string, string>;
+
+/** Quick help while typing. The API validates again and has the last word. */
+export function checkRequest(
+  { customValues, ...main }: RequestFormValues,
+  { type, fields, fileCounts }: RequestFormContext,
+  requireAll: boolean,
+): { errors: RequestErrors; input: RequestInput | null } {
+  const errors: RequestErrors = {};
+  const result = draftSchema.safeParse(main);
+  for (const { path, message } of result.error?.issues ?? []) errors[String(path[0])] ??= message;
+  if (requireAll) {
+    if (!main.amount.trim()) errors.amount = 'Escribe el importe.';
+    if (!main.supplier.trim()) errors.supplier = 'Escribe el proveedor.';
+    if (!main.spendDate) errors.spendDate = 'Elige la fecha.';
+    else if (type === 'EXPENSE' && main.spendDate > today()) {
+      errors.spendDate = 'La fecha de un gasto no puede ser futura.';
+    }
+  }
+
+  const answers = checkCustomValues(fields, fromInputs(fields, customValues), {
+    requireAll,
+    fileCounts,
+  });
+  for (const { key, code } of answers.issues) {
+    const field = fields.find((item) => item.key === key);
+    if (field) errors[`customValues.${key}`] = issueMessage(field, code);
+  }
+
+  if (!result.success || Object.keys(errors).length > 0) return { errors, input: null };
+  const { amount, ...values } = result.data;
+  const input = { ...values, type, amountMinor: amount };
+  return { errors, input: fields.length > 0 ? { ...input, customValues: answers.values } : input };
+}
+
+export const requestResolver: Resolver<RequestFormValues, RequestFormContext> = (
+  values,
+  context,
+) => {
+  const { errors } = checkRequest(values, context!, true);
+  if (Object.keys(errors).length === 0) return { values, errors: {} };
+  const nested: Record<string, unknown> = {};
+  const custom: Record<string, unknown> = {};
+  for (const [path, message] of Object.entries(errors)) {
+    const [name, key] = path.split('.');
+    if (key) custom[key] = { type: 'custom', message };
+    else if (name) nested[name] = { type: 'custom', message };
+  }
+  if (Object.keys(custom).length > 0) nested.customValues = custom;
+  return { values: {}, errors: nested as FieldErrors<RequestFormValues> };
+};
+
+const SERVER_MESSAGES: Record<string, string> = {
+  teamId: 'Ya no puedes usar este equipo. Elige otro.',
+  categoryId: 'Esta categoría ya no está disponible. Elige otra.',
+  purchaseId: 'Esta compra ya no está disponible. Elige otra o quita el vínculo.',
+  spendDate: 'La fecha de un gasto no puede ser futura.',
+};
+
+/** For what only the server knows, or changed since the screen was loaded. */
+export const serverErrors = ({ fields }: ApiError): RequestErrors =>
+  Object.fromEntries(
+    fields.map(({ path }) => [
+      path === 'amountMinor' ? 'amount' : path,
+      SERVER_MESSAGES[path] ?? 'Revisa este dato.',
+    ]),
+  );
 
 export const toFormValues = (
   request: RequestDetail | null,
@@ -79,11 +128,13 @@ export const toFormValues = (
   amount: toMoneyInput(request?.amountMinor ?? null),
   spendDate: request?.spendDate ?? '',
   purchaseId: request?.purchase?.id ?? '',
-  attachments:
-    request?.attachments.map(({ fileName, sizeBytes }) => ({ fileName, sizeBytes })) ?? [],
+  customValues: request ? toInputs(request.formVersion.fields, request.customValues) : {},
 });
 
-export const toRequestInput = (
-  type: RequestType,
-  { amount, ...values }: RequestFormResult,
-): RequestInput => ({ ...values, type, amountMinor: amount });
+export function countFiles(attachments: RequestDetail['attachments']): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const { fieldKey } of attachments) {
+    if (fieldKey) counts[fieldKey] = (counts[fieldKey] ?? 0) + 1;
+  }
+  return counts;
+}

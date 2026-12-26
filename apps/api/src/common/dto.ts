@@ -21,12 +21,19 @@ const NO_CONTROL_CHARACTERS = /^\P{Cc}*$/u;
 /** The field may be missing. Unlike `IsOptional`, it does not let `null` through. */
 export const CanBeMissing = () => ValidateIf((_, value) => value !== undefined);
 
-/** A visible name: trimmed, not empty and short enough for the interface. */
-export const IsName = () =>
-  applyDecorators(Transform(trim), IsString(), Length(1, 80), Matches(NO_CONTROL_CHARACTERS));
+/** One line of text: trimmed and not empty. */
+export const IsLine = (max: number) =>
+  applyDecorators(Transform(trim), IsString(), Length(1, max), Matches(NO_CONTROL_CHARACTERS));
+
+/** Short enough for lists and menus. */
+export const IsName = () => IsLine(80);
 
 export const IsSearch = () =>
   applyDecorators(Transform(trim), IsString(), MaxLength(120), Matches(NO_CONTROL_CHARACTERS));
+
+/** Several lines of text. */
+export const IsText = (max: number) =>
+  applyDecorators(Transform(trim), IsString(), MaxLength(max), Matches(/^[\P{Cc}\t\n\r]*$/u));
 
 export const LowerCase = () =>
   Transform(({ value }: { value: unknown }) =>
