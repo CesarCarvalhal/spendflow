@@ -23,6 +23,9 @@ export type ApprovalStep = Schemas['RequestStepDto'];
 export type Attachment = Schemas['RequestAttachmentDto'];
 
 export type Budget = Schemas['BudgetDto'];
+export type BudgetTotals = Omit<Schemas['BudgetsOverviewDto'], 'on' | 'budgets'>;
+export type BudgetBreakdown = Schemas['BudgetBreakdownDto'];
+export type BudgetEntryType = Schemas['BudgetEntryType'];
 export type Team = Schemas['TeamDto'];
 export type OrganizationUser = Schemas['UserDto'];
 export type AppNotification = Schemas['NotificationDto'];

@@ -424,8 +424,17 @@ describe('who can do what', () => {
       outsider: null,
       stranger: null,
     },
+    // A purchase without expenses can still be called off.
+    APPROVED: {
+      employee: ['cancel', 'comment'],
+      manager: ['comment'],
+      finance: ['cancel', 'comment'],
+      admin: ['cancel', 'comment'],
+      outsider: null,
+      stranger: null,
+    },
     ...(Object.fromEntries(
-      ['APPROVED', 'REJECTED', 'CANCELLED', 'CLOSED'].map((status) => [
+      ['REJECTED', 'CANCELLED', 'CLOSED'].map((status) => [
         status,
         {
           employee: ['comment'],
@@ -436,7 +445,7 @@ describe('who can do what', () => {
           stranger: null,
         },
       ]),
-    ) as Record<'APPROVED' | 'REJECTED' | 'CANCELLED' | 'CLOSED', any>),
+    ) as Record<'REJECTED' | 'CANCELLED' | 'CLOSED', any>),
   };
 
   test.each(Object.keys(TABLE) as RequestStatus[])('%s', async (status) => {

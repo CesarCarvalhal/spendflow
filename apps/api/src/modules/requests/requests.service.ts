@@ -8,9 +8,11 @@ import { TenantDb, type TenantTx } from '../../database/tenant-db.js';
 import type { Prisma, Request } from '../../generated/prisma/client.js';
 import type { Principal } from '../auth/principal.js';
 import type { BudgetImpactDto } from '../budgets/budgets.dto.js';
+import { BudgetLedgerService } from '../budgets/budget-ledger.service.js';
 import { BudgetsService } from '../budgets/budgets.service.js';
 import type { FormFieldDto } from '../settings/form-field.dto.js';
 import { isManagerOf, whyCannotDecide } from './deciders.js';
+import { PurchasesService } from './purchases.service.js';
 import { allowedActions, visibleRequests } from './request-access.js';
 import type {
   ApprovalsQuery,
@@ -85,16 +87,20 @@ export class RequestsService {
   constructor(
     private readonly db: TenantDb,
     private readonly budgets: BudgetsService,
+    private readonly ledger: BudgetLedgerService,
+    private readonly purchases: PurchasesService,
   ) {}
 
   list(user: Principal, query: RequestsQuery): Promise<Page<RequestSummaryDto>> {
-    const { type, status, teamId, categoryId, requesterId, mine, from, to, search } = query;
+    const { type, status, teamId, categoryId, requesterId, purchaseId, mine } = query;
+    const { from, to, search } = query;
     const where: Prisma.RequestWhereInput = {
       type,
       status,
       teamId,
       categoryId,
       requesterId,
+      purchaseId,
       spendDate: { gte: from && new Date(from), lte: to && new Date(to) },
       AND: [
         visibleRequests(user),
@@ -137,7 +143,12 @@ export class RequestsService {
         JOIN approval_steps s
           ON s.tenant_id = r.tenant_id AND s.request_id = r.id AND s.round = r.round
         WHERE r.tenant_id = ${tenantId}::uuid AND r.status = 'PENDING_APPROVAL'
-          AND s.decided_by_id = ${userId}::uuid`;
+          AND s.decided_by_id = ${userId}::uuid
+          -- The same exception as whoDecided().
+          AND NOT (s.type = 'FINANCE' AND EXISTS (
+            SELECT 1 FROM approval_steps a
+            WHERE a.tenant_id = r.tenant_id AND a.request_id = r.id
+              AND a.status = 'ACTIVE' AND a.origin = 'BUDGET'))`;
       const where: Prisma.RequestWhereInput = {
         tenantId,
         status: 'PENDING_APPROVAL',
@@ -179,6 +190,7 @@ export class RequestsService {
           where: { AND: [{ id: row.purchaseId }, visibleRequests(user)] },
           select: { id: true, number: true, title: true },
         }));
+      const isOpenPurchase = row.type === 'PURCHASE' && row.status === 'APPROVED';
       const canDecide =
         row.status === 'PENDING_APPROVAL' &&
         !whyCannotDecide(
@@ -210,6 +222,7 @@ export class RequestsService {
           assignee: step.assignee && toPerson(step.assignee),
           decidedBy: step.decidedBy && toPerson(step.decidedBy),
           decidedAt: step.decidedAt?.toISOString() ?? null,
+          authorizedOverrunMinor: toMinor(step.authorizedOverrunMinor),
         })),
         attachments: row.attachments.map((file) => ({
           id: file.id,
@@ -220,7 +233,15 @@ export class RequestsService {
         })),
         purchase: purchase || null,
         budget: await this.getBudget(tx, user, row),
-        allowedActions: allowedActions(user, row, canDecide),
+        committedMinor: isOpenPurchase
+          ? ((await this.ledger.getCommitment(tx, tenantId, id))?.leftMinor ?? 0)
+          : null,
+        allowedActions: allowedActions(
+          user,
+          row,
+          canDecide,
+          isOpenPurchase ? await this.purchases.countExpenses(tx, tenantId, id) : null,
+        ),
       };
     });
   }
@@ -263,12 +284,16 @@ export class RequestsService {
     const { status, spendDate, amountMinor, teamId, purchaseId } = request;
     const isOpen = ['DRAFT', 'PENDING_APPROVAL', 'RETURNED'].includes(status);
     if (!isOpen || !spendDate || amountMinor === null) return null;
-    const impact = await this.budgets.getImpact(tx, user.tenantId, {
+    const impact = await this.ledger.getImpact(tx, user.tenantId, {
       teamId,
       spendDate,
       amountMinor: toMinor(amountMinor),
       purchaseId,
     });
-    return impact.id && !(await this.budgets.canSee(tx, user, impact.id)) ? null : impact;
+    const { budget, availableMinor, neededMinor, missingMinor } = impact;
+    if (!budget) return { id: null, availableMinor, neededMinor, missingMinor, status: 'MISSING' };
+    if (!(await this.budgets.canSee(tx, user, budget.id))) return null;
+    const budgetStatus = missingMinor > 0 ? 'INSUFFICIENT' : 'SUFFICIENT';
+    return { id: budget.id, availableMinor, neededMinor, missingMinor, status: budgetStatus };
   }
 }

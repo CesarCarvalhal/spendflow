@@ -10,6 +10,7 @@ import { formatRequestNumber } from '@/lib/format';
 import { actorName, TYPE_LABELS } from '@/lib/labels';
 import { ApprovalSteps } from './approval-steps';
 import { CommentForm } from './comment-form';
+import { LinkedExpenses } from './linked-expenses';
 import { RequestActions } from './request-actions';
 import { BudgetImpact, RequestData } from './request-data';
 import { RequestHistory } from './request-history';
@@ -50,6 +51,9 @@ function RequestContent({ request }: { request: RequestDetail }) {
       <div className="grid items-start gap-4 lg:grid-cols-[1.8fr_1fr]">
         <div className="min-w-0 space-y-4">
           <RequestData request={request} />
+          {request.type === 'PURCHASE' && ['APPROVED', 'CLOSED'].includes(request.status) && (
+            <LinkedExpenses purchase={request} />
+          )}
           <Panel title="Historial">
             {request.allowedActions.includes('comment') && <CommentForm requestId={request.id} />}
             <RequestHistory requestId={request.id} />

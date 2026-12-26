@@ -42,7 +42,6 @@ Queda para su fase, y la interfaz no muestra botones que aún no funcionen:
 | Qué falta | Fase |
 | --- | --- |
 | Decidir, comentar y bandeja de pendientes | 4 |
-| Cerrar una compra, gráficos y lo pendiente de aprobar en presupuestos | 5 |
 | Editar usuarios, equipos, presupuestos y configuración | 6 |
 | Selector de perfiles | 7 |
 
@@ -65,7 +64,7 @@ Queda para su fase, y la interfaz no muestra botones que aún no funcionen:
 - Formulario por pasos, campos definidos en el backend, borradores, adjuntos, filtros y cancelación.
 - Adelantado de la fase 4, porque el detalle lo necesita: `allowedActions`, historial y efecto en el presupuesto.
 
-Queda para la fase 5 cancelar una compra ya aprobada, porque libera presupuesto.
+Cancelar una compra ya aprobada, que libera presupuesto, se hizo en la fase 5.
 
 **Hecho cuando:** una compra y un gasto se crean, envían y consultan contra la API real.
 
@@ -76,15 +75,16 @@ Queda para la fase 5 cancelar una compra ya aprobada, porque libera presupuesto.
 - Pasos en orden, devolución, rechazo, comentarios, historial, bandeja de pendientes y control de concurrencia.
 - Las reglas son datos de cada empresa, pero cambiarlas desde la aplicación es de la fase 6.
 
-Queda para la fase 5 todo lo que toca al presupuesto al decidir: comprobarlo, autorizar excesos, añadir el paso de finanzas a mitad y registrar movimientos. Las solicitudes aprobadas antes de esa fase no tendrán movimientos.
+Lo que toca al presupuesto al decidir se hizo en la fase 5. Las solicitudes aprobadas antes de ella no tienen movimientos.
 
 **Hecho cuando:** la tabla rol × acción × estado pasa y dos decisiones simultáneas no rompen el flujo.
 
-Hasta cerrar la fase 5 la aprobación no mueve presupuesto: **no es desplegable a clientes**.
-
 ## Fase 5 · Presupuestos
 
-- Movimientos, reservas, gastos vinculados, alertas y gráficos.
+**Estado (26-12-2026):** implementada y probada en local. Revisado a mano: exceso autorizado, paso de finanzas añadido al faltar más dinero, cierre y cancelación de compras, aviso de consumo y gráficos en móvil y escritorio.
+
+- Movimientos, reservas, gastos vinculados, cierre y cancelación de compras, alertas y gráficos.
+- Crear y editar presupuestos funciona en la API; sus pantallas y las de los umbrales son de la fase 6.
 
 **Hecho cuando:** las pruebas de concurrencia no permiten gastar dos veces el mismo dinero.
 
@@ -136,26 +136,26 @@ Hay una propuesta para cada una. La columna «Antes de» indica cuándo hace fal
 
 | ID | Decisión | Propuesta | Si se cambia después | Antes de |
 | --- | --- | --- | --- | --- |
-| D-1 | ¿Presupuesto por equipo y periodo, o también por categoría? | Equipo y periodo | **Caro**: cambia imputación y restricciones | Fase 5 |
-| D-7 | ¿Se puede aprobar sin presupuesto suficiente? | Solo finanzas, con comentario | Fácil | Fase 5 |
 | D-12 | ¿Cuánto se conservan los datos personales? | Consultarlo con asesoría legal | Medio | Fase 8 |
-| D-15 | ¿Se añade una librería de gráficos? | La que usa shadcn/ui (Recharts), cargada solo en presupuestos | Fácil | Fase 5 |
 
 ## Decisiones aceptadas
 
 | ID | Decisión | Fecha |
 | --- | --- | --- |
+| D-1 | Un presupuesto por equipo y periodo, sin repartirlo por categoría | 26-12-2026 |
 | D-2 | Las empresas se crean con un comando interno, sin registro público | 26-12-2026 |
 | D-3 | Una sola divisa por empresa | 26-12-2026 |
 | D-4 | Importes con impuestos incluidos, sin desglose | 26-12-2026 |
 | D-5 | Sin correos en la primera versión: el enlace se copia a mano | 26-12-2026 |
 | D-6 | Lo pendiente no reserva presupuesto, como fija el plan maestro | 26-12-2026 |
+| D-7 | Sin presupuesto suficiente solo aprueba finanzas, con comentario | 26-12-2026 |
 | D-8 | Se aprueban las [dependencias extra](ARCHITECTURE.md#dependencias-fuera-del-stack-indicado) | 26-12-2026 |
 | D-9 | Una persona puede pertenecer a varias empresas | 26-12-2026 |
 | D-10 | `class-validator` en la API y Zod en el frontend y los campos personalizados | 26-12-2026 |
 | D-11 | Adjuntos en el disco del servidor y una sola instancia de la API; el proveedor se elige en la fase 8 | 26-12-2026 |
 | D-13 | Nadie decide sobre su propia solicitud, tampoco un administrador | 26-12-2026 |
 | D-14 | Prisma 7.10, con versión fijada ([motivo](ARCHITECTURE.md#versiones)) | 26-12-2026 |
+| D-15 | Recharts para los gráficos, cargado solo en presupuestos | 26-12-2026 |
 
 ## Riesgos
 
@@ -167,7 +167,7 @@ Hay una propuesta para cada una. La columna «Antes de» indica cuándo hace fal
 | Contar dos veces compra y gasto | Alto | Vínculo explícito. **No evita** que alguien olvide vincularlo; la interfaz avisará si hay compras abiertas |
 | Un administrador toma la cuenta de alguien de otra empresa | Muy alto | Sin enlaces de contraseña para cuentas compartidas; las invitaciones no cambian contraseñas |
 | Correos sin verificar | Alto | Empresas creadas a mano y de confianza. **Verificar el correo antes de abrir el registro** |
-| Sumar movimientos resulta lento | Bajo | Índice específico y medición en la fase 5 |
+| Sumar movimientos resulta lento | Bajo | Índice específico; medido en la fase 5: 12 ms con 95.000 movimientos |
 | Demo como puerta de entrada | Alto | Despliegue y base de datos aparte |
 | Compras aprobadas que nadie cierra | Medio | Listado de compras abiertas para finanzas |
 | Empresa sin quien pueda aprobar | Medio | Aviso al configurar; el administrador puede intervenir |

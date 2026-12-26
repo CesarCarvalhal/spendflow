@@ -10,7 +10,7 @@ type Actor = Pick<Principal, 'tenantId' | 'userId'> & Partial<Pick<Principal, 'r
 
 interface AuditEntry {
   action: string;
-  entityType: 'user' | 'team' | 'category' | 'organization' | 'request';
+  entityType: 'user' | 'team' | 'category' | 'organization' | 'request' | 'budget';
   entityId: string;
   /** Both sides of a request transition. Creating it has no earlier status. */
   fromStatus?: RequestStatus;

@@ -14,8 +14,11 @@ export class NotificationsQuery extends PageQuery {
 
 /** The minimum needed to show it. */
 class NotificationDataDto {
-  @ApiProperty({ description: 'Title of the request, or name of the budget.' })
+  @ApiProperty({ description: 'Title of the request, or team of the budget.' })
   title!: string;
+
+  @ApiPropertyOptional({ description: 'Percentage reached, in budget alerts.' })
+  threshold?: number;
 }
 
 export class NotificationDto {

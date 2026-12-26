@@ -2,7 +2,7 @@
 
 SaaS multiempresa de compras, gastos, aprobaciones y presupuestos. Monorepo pnpm: `apps/api` (NestJS, Prisma, PostgreSQL), `apps/web` (React, Vite) y `packages/shared`.
 
-**Estado: fases 0 a 4 implementadas.** No empieces una fase de [ROADMAP](docs/ROADMAP.md) sin que el usuario lo pida.
+**Estado: fases 0 a 5 implementadas.** No empieces una fase de [ROADMAP](docs/ROADMAP.md) sin que el usuario lo pida.
 
 ## Qué leer
 

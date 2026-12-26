@@ -1715,6 +1715,16 @@
             }
           },
           {
+            "name": "purchaseId",
+            "required": false,
+            "in": "query",
+            "description": "Expenses linked to this purchase.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "mine",
             "required": false,
             "in": "query",
@@ -1975,6 +1985,56 @@
     "/api/v1/requests/{id}/cancel": {
       "post": {
         "operationId": "RequestsController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/v1/requests/{id}/close": {
+      "post": {
+        "operationId": "RequestsController_close",
         "parameters": [
           {
             "name": "id",
@@ -2489,6 +2549,87 @@
         "tags": [
           "budgets"
         ]
+      },
+      "post": {
+        "operationId": "BudgetsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBudgetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "budgets"
+        ]
+      }
+    },
+    "/api/v1/budgets/overview": {
+      "get": {
+        "operationId": "BudgetsController_overview",
+        "parameters": [
+          {
+            "name": "on",
+            "required": false,
+            "in": "query",
+            "description": "Budgets whose period includes this day.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetsOverviewDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "budgets"
+        ]
       }
     },
     "/api/v1/budgets/{id}": {
@@ -2511,6 +2652,247 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BudgetDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "budgets"
+        ]
+      },
+      "patch": {
+        "operationId": "BudgetsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBudgetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "budgets"
+        ]
+      },
+      "delete": {
+        "operationId": "BudgetsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "budgets"
+        ]
+      }
+    },
+    "/api/v1/budgets/{id}/entries": {
+      "get": {
+        "operationId": "BudgetsController_entries",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetEntryPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "budgets"
+        ]
+      }
+    },
+    "/api/v1/budgets/{id}/breakdown": {
+      "get": {
+        "operationId": "BudgetsController_breakdown",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetBreakdownDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "budgets"
+        ]
+      }
+    },
+    "/api/v1/budgets/{id}/commitments": {
+      "get": {
+        "operationId": "BudgetsController_commitments",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetCommitmentPageDto"
                 }
               }
             }
@@ -4215,6 +4597,10 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "authorizedOverrunMinor": {
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [
@@ -4226,7 +4612,8 @@
           "origin",
           "status",
           "decidedBy",
-          "decidedAt"
+          "decidedAt",
+          "authorizedOverrunMinor"
         ]
       },
       "RequestAttachmentDto": {
@@ -4302,6 +4689,10 @@
             "type": "number",
             "description": "What the request takes from the available amount: only the excess in linked expenses."
           },
+          "missingMinor": {
+            "type": "number",
+            "description": "How far below zero the budget would end. Finance authorizes this amount."
+          },
           "status": {
             "allOf": [
               {
@@ -4314,6 +4705,7 @@
           "id",
           "availableMinor",
           "neededMinor",
+          "missingMinor",
           "status"
         ]
       },
@@ -4326,6 +4718,7 @@
           "approve",
           "reject",
           "return",
+          "close",
           "comment"
         ]
       },
@@ -4446,6 +4839,11 @@
               }
             ]
           },
+          "committedMinor": {
+            "type": "number",
+            "nullable": true,
+            "description": "What an approved purchase still holds without its expense."
+          },
           "allowedActions": {
             "type": "array",
             "items": {
@@ -4477,6 +4875,7 @@
           "attachments",
           "purchase",
           "budget",
+          "committedMinor",
           "allowedActions"
         ]
       },
@@ -4545,6 +4944,24 @@
           "version"
         ]
       },
+      "CancelRequestDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "description": "The one the person was looking at."
+          },
+          "comment": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "Required to cancel an approved purchase."
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
       "Decision": {
         "type": "string",
         "enum": [
@@ -4576,7 +4993,12 @@
             "type": "string",
             "nullable": true,
             "maxLength": 2000,
-            "description": "Required to reject and to return."
+            "description": "Required to reject, to return and to authorize an overrun."
+          },
+          "authorizedOverrunMinor": {
+            "type": "number",
+            "nullable": true,
+            "description": "Only to approve a finance step: the `missingMinor` that the person saw and accepts."
           }
         },
         "required": [
@@ -4698,6 +5120,28 @@
       "BudgetDto": {
         "type": "object",
         "properties": {
+          "amountMinor": {
+            "type": "number"
+          },
+          "committedMinor": {
+            "type": "number",
+            "description": "Approved purchases without their expense yet."
+          },
+          "consumedMinor": {
+            "type": "number"
+          },
+          "availableMinor": {
+            "type": "number",
+            "description": "Negative when finance authorized an overrun."
+          },
+          "pendingMinor": {
+            "type": "number",
+            "description": "Waiting for approval; it reserves nothing. Without the expenses of a purchase, whose money is already committed."
+          },
+          "consumedPercent": {
+            "type": "number",
+            "description": "Rounded down. 100 when there is no amount and something is spent."
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -4717,6 +5161,94 @@
             "format": "date",
             "description": "Included."
           },
+          "reachedThreshold": {
+            "type": "number",
+            "nullable": true,
+            "description": "The highest alert threshold of the company that the consumption has reached."
+          },
+          "canSeeDetails": {
+            "type": "boolean",
+            "description": "Entries, breakdown and commitments."
+          }
+        },
+        "required": [
+          "amountMinor",
+          "committedMinor",
+          "consumedMinor",
+          "availableMinor",
+          "pendingMinor",
+          "consumedPercent",
+          "id",
+          "name",
+          "team",
+          "startsOn",
+          "endsOn",
+          "reachedThreshold",
+          "canSeeDetails"
+        ]
+      },
+      "BudgetPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetDto"
+            }
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ]
+      },
+      "CreateBudgetDto": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "2027"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "description": "Included."
+          },
+          "amountMinor": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "teamId",
+          "name",
+          "startsOn",
+          "endsOn",
+          "amountMinor"
+        ]
+      },
+      "BudgetsOverviewDto": {
+        "type": "object",
+        "properties": {
           "amountMinor": {
             "type": "number"
           },
@@ -4731,31 +5263,259 @@
             "type": "number",
             "description": "Negative when finance authorized an overrun."
           },
+          "pendingMinor": {
+            "type": "number",
+            "description": "Waiting for approval; it reserves nothing. Without the expenses of a purchase, whose money is already committed."
+          },
           "consumedPercent": {
             "type": "number",
-            "description": "Rounded down. 0 when the budget has no amount."
+            "description": "Rounded down. 100 when there is no amount and something is spent."
+          },
+          "on": {
+            "type": "string",
+            "format": "date"
+          },
+          "budgets": {
+            "type": "number",
+            "description": "How many budgets add up here."
           }
         },
         "required": [
-          "id",
-          "name",
-          "team",
-          "startsOn",
-          "endsOn",
           "amountMinor",
           "committedMinor",
           "consumedMinor",
           "availableMinor",
-          "consumedPercent"
+          "pendingMinor",
+          "consumedPercent",
+          "on",
+          "budgets"
         ]
       },
-      "BudgetPageDto": {
+      "UpdateBudgetDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "description": "Included."
+          },
+          "amountMinor": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "BudgetEntryType": {
+        "type": "string",
+        "enum": [
+          "COMMIT",
+          "RELEASE",
+          "CONSUME"
+        ]
+      },
+      "RequestRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title"
+        ]
+      },
+      "BudgetEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BudgetEntryType"
+              }
+            ]
+          },
+          "amountMinor": {
+            "type": "number"
+          },
+          "request": {
+            "description": "The request that caused it.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestRefDto"
+              }
+            ]
+          },
+          "actor": {
+            "description": "Whoever made the last decision.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefDto"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "amountMinor",
+          "request",
+          "actor",
+          "createdAt"
+        ]
+      },
+      "BudgetEntryPageDto": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/BudgetDto"
+              "$ref": "#/components/schemas/BudgetEntryDto"
+            }
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ]
+      },
+      "MonthConsumptionDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2027-01",
+            "description": "Month of the expense, not of its approval."
+          },
+          "consumedMinor": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "month",
+          "consumedMinor"
+        ]
+      },
+      "CategoryConsumptionDto": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/RefDto"
+          },
+          "consumedMinor": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "category",
+          "consumedMinor"
+        ]
+      },
+      "BudgetBreakdownDto": {
+        "type": "object",
+        "properties": {
+          "byMonth": {
+            "description": "Only months with expenses, in order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthConsumptionDto"
+            }
+          },
+          "byCategory": {
+            "description": "The highest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoryConsumptionDto"
+            }
+          }
+        },
+        "required": [
+          "byMonth",
+          "byCategory"
+        ]
+      },
+      "BudgetCommitmentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "supplier": {
+            "type": "string",
+            "nullable": true
+          },
+          "spendDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "number",
+            "description": "What was approved."
+          },
+          "committedMinor": {
+            "type": "number",
+            "description": "What is left without its expense."
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "supplier",
+          "spendDate",
+          "amountMinor",
+          "committedMinor"
+        ]
+      },
+      "BudgetCommitmentPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetCommitmentDto"
             }
           },
           "page": {
@@ -4791,7 +5551,11 @@
         "properties": {
           "title": {
             "type": "string",
-            "description": "Title of the request, or name of the budget."
+            "description": "Title of the request, or team of the budget."
+          },
+          "threshold": {
+            "type": "number",
+            "description": "Percentage reached, in budget alerts."
           }
         },
         "required": [
@@ -4893,7 +5657,13 @@
           "VERSION_CONFLICT",
           "INVALID_TRANSITION",
           "FORM_OUTDATED",
+          "BUDGET_NOT_FOUND",
+          "BUDGET_EXCEEDED",
+          "BUDGET_OVERLAP",
+          "BUDGET_IN_USE",
           "PURCHASE_NOT_AVAILABLE",
+          "PURCHASE_HAS_PENDING_EXPENSES",
+          "PURCHASE_HAS_EXPENSES",
           "ACCOUNT_SHARED",
           "LAST_ADMIN",
           "DUPLICATE_VALUE",

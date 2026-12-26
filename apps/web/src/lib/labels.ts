@@ -1,5 +1,11 @@
 import type { GrantablePermission, Role } from '@spendflow/shared';
-import type { AppNotification, RequestStatus, RequestType, StepType } from './api/types';
+import type {
+  AppNotification,
+  BudgetEntryType,
+  RequestStatus,
+  RequestType,
+  StepType,
+} from './api/types';
 
 export const STATUS_LABELS: Record<RequestStatus, string> = {
   DRAFT: 'Borrador',
@@ -39,6 +45,12 @@ export const NOTIFICATION_LABELS: Record<AppNotification['type'], string> = {
   BUDGET_THRESHOLD_REACHED: 'Aviso de presupuesto',
 };
 
+export const ENTRY_LABELS: Record<BudgetEntryType, string> = {
+  COMMIT: 'Compra comprometida',
+  RELEASE: 'Compromiso liberado',
+  CONSUME: 'Gasto consumido',
+};
+
 /** Read after the name of who did it. */
 const ACTION_LABELS: Record<string, string> = {
   'request.created': 'creó la solicitud',
@@ -47,6 +59,7 @@ const ACTION_LABELS: Record<string, string> = {
   'request.returned': 'la devolvió',
   'request.rejected': 'la rechazó',
   'request.cancelled': 'la canceló',
+  'request.closed': 'cerró la compra',
   'request.commented': 'comentó',
   'user.invited': 'invitó a una persona',
   'user.joined': 'aceptó su invitación',
@@ -67,6 +80,9 @@ const ACTION_LABELS: Record<string, string> = {
   'category.renamed': 'cambió el nombre de una categoría',
   'category.archived': 'archivó una categoría',
   'category.unarchived': 'recuperó una categoría',
+  'budget.created': 'creó un presupuesto',
+  'budget.updated': 'cambió un presupuesto',
+  'budget.deleted': 'borró un presupuesto',
   'organization.updated': 'cambió los datos de la empresa',
 };
 

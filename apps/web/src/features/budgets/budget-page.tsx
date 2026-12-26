@@ -4,33 +4,21 @@ import { BudgetBar, BudgetLegend } from '@/components/shared/budget-bar';
 import { PageHeader } from '@/components/shared/page-header';
 import { Panel } from '@/components/shared/panel';
 import { DetailState } from '@/components/shared/states';
+import { ThresholdBadge } from '@/components/shared/threshold-badge';
 import { useBudget } from '@/lib/api/hooks';
 import type { Budget } from '@/lib/api/types';
-import { formatDate, formatWholeMoney } from '@/lib/format';
+import { formatDate } from '@/lib/format';
+import { BudgetDetails } from './budget-details';
+import { BudgetFigures } from './budget-figures';
 
 function Totals({ budget }: { budget: Budget }) {
-  const figures = [
-    ['Presupuesto', budget.amountMinor],
-    ['Consumido', budget.consumedMinor],
-    ['Comprometido', budget.committedMinor],
-    ['Disponible', budget.availableMinor],
-  ] as const;
   return (
     <Panel title="Situación actual" action={<BudgetLegend />}>
       <BudgetBar budget={budget} />
-      <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-4">
-        {figures.map(([label, minor]) => (
-          <div key={label} className="flex flex-col justify-end">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums">
-              {formatWholeMoney(minor)}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <BudgetFigures totals={budget} />
       <p className="mt-5 text-xs text-muted-foreground">
         Comprometido son compras aprobadas que aún no tienen su gasto. Lo pendiente de aprobar no
-        resta.
+        resta: solo se muestra para que lo tengas en cuenta.
       </p>
     </Panel>
   );
@@ -50,8 +38,10 @@ export function BudgetPage() {
           <PageHeader
             title={budget.team.name}
             description={`${budget.name} · Del ${formatDate(budget.startsOn)} al ${formatDate(budget.endsOn)}`}
+            actions={<ThresholdBadge budget={budget} />}
           />
           <Totals budget={budget} />
+          {budget.canSeeDetails && <BudgetDetails budget={budget} />}
         </>
       )}
     </DetailState>

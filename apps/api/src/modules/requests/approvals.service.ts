@@ -1,12 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { AppError, notFound } from '../../common/errors.js';
+import { toMinor } from '../../common/money.js';
 import { TenantDb, type TenantTx } from '../../database/tenant-db.js';
+import type { ApprovalStep, Request } from '../../generated/prisma/client.js';
 import type { NotificationType, RequestStatus } from '../../generated/prisma/enums.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { Principal } from '../auth/principal.js';
+import { BudgetLedgerService, type Charge, type Impact } from '../budgets/budget-ledger.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { findDeciders, isManagerOf, isOwnStep, whyCannotDecide } from './deciders.js';
+import { findDeciders, isManagerOf, isOwnStep, whoDecided, whyCannotDecide } from './deciders.js';
+import { PurchasesService } from './purchases.service.js';
 import {
+  addComment,
   assertVersion,
   lockVisibleRequest,
   saveRequest,
@@ -28,6 +33,8 @@ const OUTCOMES = {
 export class ApprovalsService {
   constructor(
     private readonly db: TenantDb,
+    private readonly ledger: BudgetLedgerService,
+    private readonly purchases: PurchasesService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
   ) {}
@@ -35,7 +42,8 @@ export class ApprovalsService {
   decide(user: Principal, id: string, input: DecisionDto): Promise<void> {
     const { tenantId, userId } = user;
     const { stepId, version, decision, comment } = input;
-    if (decision !== 'APPROVE' && !comment) {
+    const isApproval = decision === 'APPROVE';
+    if ((!isApproval || input.authorizedOverrunMinor) && !comment) {
       throw new AppError('VALIDATION_ERROR', 'Explain the decision.', [
         { path: 'comment', code: 'required' },
       ]);
@@ -56,21 +64,54 @@ export class ApprovalsService {
       if (active?.id !== stepId) {
         throw new AppError('VERSION_CONFLICT', 'The request is in another step.');
       }
+      if (input.authorizedOverrunMinor && (!isApproval || active.type !== 'FINANCE')) {
+        throw new AppError('VALIDATION_ERROR', 'Only finance authorizes an overrun.', [
+          { path: 'authorizedOverrunMinor', code: 'notAllowed' },
+        ]);
+      }
 
       const outcome = OUTCOMES[decision];
-      const next =
-        decision === 'APPROVE' ? steps.find(({ status }) => status === 'WAITING') : undefined;
-      const status = next ? 'PENDING_APPROVAL' : outcome.status;
-      const commentId = comment ? await this.addComment(tx, user, id, comment, stepId) : undefined;
-
+      const waiting = isApproval ? steps.find(({ status }) => status === 'WAITING') : undefined;
+      const isLast = isApproval && !waiting;
+      // Finance decides about money, and the last approval spends it.
+      const check =
+        isLast || (isApproval && active.type === 'FINANCE')
+          ? await this.checkBudget(tx, request, steps, active, input.authorizedOverrunMinor ?? 0)
+          : null;
+      const commentId = comment ? await addComment(tx, user, id, comment, stepId) : undefined;
+      const decided = {
+        ...active,
+        status: outcome.status,
+        decidedById: userId,
+        authorizedOverrunMinor: check?.authorizedMinor ?? null,
+      };
       await tx.approvalStep.update({
         where: { tenantId_id: { tenantId, id: stepId } },
-        data: { status: outcome.status, decidedById: userId, decidedAt: new Date() },
+        data: {
+          status: decided.status,
+          decidedById: userId,
+          decidedAt: new Date(),
+          authorizedOverrunMinor: decided.authorizedOverrunMinor,
+        },
       });
-      if (next) {
+
+      let next = waiting;
+      if (waiting) {
         await tx.approvalStep.update({
-          where: { tenantId_id: { tenantId, id: next.id } },
+          where: { tenantId_id: { tenantId, id: waiting.id } },
           data: { status: 'ACTIVE' },
+        });
+      } else if (check?.needsFinance) {
+        next = await tx.approvalStep.create({
+          data: {
+            tenantId,
+            requestId: id,
+            round,
+            position: active.position + 1,
+            type: 'FINANCE',
+            origin: 'BUDGET',
+            status: 'ACTIVE',
+          },
         });
       } else {
         await tx.approvalStep.updateMany({
@@ -78,8 +119,13 @@ export class ApprovalsService {
           data: { status: 'SKIPPED' },
         });
       }
+      const status = next ? 'PENDING_APPROVAL' : outcome.status;
       const isFinal = status === 'APPROVED' || status === 'REJECTED';
       await saveRequest(tx, request, { status, ...(isFinal && { resolvedAt: new Date() }) });
+      if (status === 'APPROVED' && check) {
+        const amountMinor = toCharge(request).amountMinor;
+        await this.ledger.charge(tx, user, { ...request, amountMinor }, check.impact);
+      }
 
       await this.audit.record(tx, user, {
         action: outcome.action,
@@ -92,14 +138,16 @@ export class ApprovalsService {
           round,
           position: active.position,
           ...(!isOwnStep(user, active, isManager) && { asAdmin: true }),
+          ...(check?.authorizedMinor && { authorizedOverrunMinor: check.authorizedMinor }),
+          ...(check?.needsFinance && { sentToFinance: true }),
         },
       });
 
-      const decided = steps.flatMap(({ decidedById }) => decidedById ?? []);
+      const others = steps.map((step) => (step.id === stepId ? decided : step));
       await this.notifications.notify(
         tx,
         user,
-        next ? await findDeciders(tx, request, next, [...decided, userId]) : [requesterId],
+        next ? await findDeciders(tx, request, next, whoDecided(others, next)) : [requesterId],
         {
           type: next ? 'APPROVAL_REQUESTED' : outcome.notice,
           requestId: id,
@@ -107,6 +155,37 @@ export class ApprovalsService {
         },
       );
     });
+  }
+
+  /**
+   * Locks the budget until the end of the transaction and looks for the money. A person who is not
+   * from finance never gets stuck here: their approval stays and finance has the last word.
+   */
+  private async checkBudget(
+    tx: TenantTx,
+    request: Request,
+    steps: ApprovalStep[],
+    active: ApprovalStep,
+    acceptedMinor: number,
+  ): Promise<{ impact: Impact; needsFinance: boolean; authorizedMinor: number | null }> {
+    const { tenantId, purchaseId } = request;
+    // Always in this order: request, purchase, budget.
+    if (purchaseId) await this.purchases.lockOpen(tx, tenantId, purchaseId);
+    const impact = await this.ledger.getImpact(tx, tenantId, toCharge(request), { lock: true });
+    const { budget, missingMinor } = impact;
+    const authorized = Math.max(
+      0,
+      ...steps.map(({ authorizedOverrunMinor }) => toMinor(authorizedOverrunMinor) ?? 0),
+    );
+    if (budget && missingMinor <= authorized) {
+      return { impact, needsFinance: false, authorizedMinor: null };
+    }
+    if (active.type !== 'FINANCE') return { impact, needsFinance: true, authorizedMinor: null };
+    if (!budget) throw new AppError('BUDGET_NOT_FOUND', 'The team has no budget for that day.');
+    if (missingMinor > acceptedMinor) {
+      throw new AppError('BUDGET_EXCEEDED', 'The request exceeds the available budget.');
+    }
+    return { impact, needsFinance: false, authorizedMinor: missingMinor };
   }
 
   comment(user: Principal, id: string, body: string): Promise<RequestCommentDto> {
@@ -123,7 +202,7 @@ export class ApprovalsService {
       if (request.status === 'DRAFT') {
         throw new AppError('INVALID_TRANSITION', 'A draft has nobody to talk to.');
       }
-      const commentId = await this.addComment(tx, user, id, body);
+      const commentId = await addComment(tx, user, id, body);
       await this.audit.record(tx, user, {
         action: 'request.commented',
         entityType: 'request',
@@ -143,17 +222,10 @@ export class ApprovalsService {
       return { id: commentId, body };
     });
   }
+}
 
-  private async addComment(
-    tx: TenantTx,
-    { tenantId, userId }: Principal,
-    requestId: string,
-    body: string,
-    stepId?: string,
-  ): Promise<string> {
-    const { id } = await tx.requestComment.create({
-      data: { tenantId, requestId, authorId: userId, stepId, body },
-    });
-    return id;
-  }
+/** The database does not let a request be sent without them. */
+function toCharge({ teamId, spendDate, amountMinor, purchaseId }: Request): Charge {
+  if (!spendDate || amountMinor === null) throw new Error('A sent request is always complete');
+  return { teamId, spendDate, amountMinor: toMinor(amountMinor), purchaseId };
 }

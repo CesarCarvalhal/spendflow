@@ -44,6 +44,8 @@ Aprobadas el 26-12-2026 **[D-8]**:
 | `@prisma/adapter-pg` | Conexión de Prisma 7 con PostgreSQL; incluye `pg` | — |
 | `cookie-parser` | Leer la cookie de sesión | Leerla a mano |
 
+Con la fase 5 se añadió `recharts` **[D-15]**, la librería de gráficos de shadcn/ui. Solo se descarga al abrir el detalle de un presupuesto.
+
 shadcn/ui, que sí está en el plan, añade `radix-ui`, `lucide-react`, `class-variance-authority`, `cn`, `tw-animate-css`, `shadcn` (estilos) y la fuente Geist.
 
 Las contraseñas usan `scrypt`, incluido en Node: no añade dependencias.
@@ -255,7 +257,16 @@ La base de datos no se simula: RLS, bloqueos y restricciones son justo lo que ha
 
 ## Coste de calcular los totales
 
-El disponible se suma en cada consulta en vez de guardarse. Con un índice que incluye el importe debería bastar: un presupuesto acumula pocos miles de movimientos al año. Los listados suman todos los presupuestos de la página en una sola consulta. Se mide en la fase 5; si no cumple el objetivo, se consultará antes de guardar totales.
+El disponible se suma en cada consulta en vez de guardarse. Un índice que incluye el importe basta, y los listados suman todos los presupuestos de la página en una sola consulta.
+
+Medido en local el 26-12-2026 con un único presupuesto de 95.000 movimientos y 100.000 solicitudes, muy por encima de los pocos miles al año que se esperan:
+
+| Consulta | Tiempo |
+| --- | --- |
+| Totales | 12 ms |
+| Pendiente de aprobar (5.000 solicitudes) | 3 ms |
+| Página de movimientos | 12 ms |
+| Desglose por mes y categoría | 206 ms |
 
 ## Alternativas descartadas
 

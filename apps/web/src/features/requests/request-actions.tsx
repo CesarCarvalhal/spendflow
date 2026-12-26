@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import { describeField, FormField } from '@/components/shared/form-field';
 import { Button } from '@/components/ui/button';
@@ -12,8 +12,9 @@ import {
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { errorMessage } from '@/lib/api/error-message';
-import { useCancelRequest, useDecideRequest, useSession } from '@/lib/api/hooks';
+import { useCancelRequest, useCloseRequest, useDecideRequest, useSession } from '@/lib/api/hooks';
 import type { RequestDetail } from '@/lib/api/types';
+import { formatMoney } from '@/lib/format';
 
 const COPY = {
   approve: {
@@ -40,8 +41,39 @@ const COPY = {
     confirm: 'Cancelar solicitud',
     decision: null,
   },
+  /** The same action, once the money is committed. */
+  callOff: {
+    title: 'Cancelar compra',
+    description:
+      'Úsalo si la compra no se va a hacer. Se liberará el dinero comprometido. Explica el motivo.',
+    confirm: 'Cancelar compra',
+    decision: null,
+  },
+  close: {
+    title: 'Cerrar compra',
+    description: 'No admitirá más gastos. No se puede deshacer.',
+    confirm: 'Cerrar compra',
+    decision: null,
+  },
 } as const;
 type Choice = keyof typeof COPY;
+
+/** What approving means for the budget, when finance is the one who decides. */
+function financeCheck(choice: Choice, { currentStep, budget }: RequestDetail) {
+  const isFinance = choice === 'approve' && currentStep?.type === 'FINANCE';
+  return {
+    overrunMinor: isFinance && budget?.status === 'INSUFFICIENT' ? budget.missingMinor : null,
+    lacksBudget: isFinance && budget?.status === 'MISSING',
+  };
+}
+
+function Notice({ children }: { children: ReactNode }) {
+  return (
+    <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-pretty">
+      {children}
+    </p>
+  );
+}
 
 function ActionDialog({
   request,
@@ -57,22 +89,30 @@ function ActionDialog({
   const [error, setError] = useState<string>();
   const decide = useDecideRequest();
   const cancel = useCancelRequest();
+  const close = useCloseRequest();
   const { title, description, confirm, decision } = COPY[choice];
-  const isRequired = choice === 'return' || choice === 'reject';
+  const { overrunMinor, lacksBudget } = financeCheck(choice, request);
+  const isRequired =
+    choice === 'return' || choice === 'reject' || choice === 'callOff' || overrunMinor !== null;
+  const hasComment = decision !== null || choice === 'callOff';
   // Nobody decides two steps, so approving this one gives up the other.
   const hasLaterStep =
     choice === 'approve' &&
     request.steps.some(({ status, assignee }) => status === 'WAITING' && assignee?.id === user.id);
-  const isPending = decide.isPending || cancel.isPending;
-  const failure = decide.error ?? cancel.error;
+  const isPending = decide.isPending || cancel.isPending || close.isPending;
+  const failure = decide.error ?? cancel.error ?? close.error;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (isPending) return;
-    const text = comment.trim();
-    if (!decision) cancel.mutate(request, { onSuccess: onClose });
-    else if (isRequired && !text) setError('Escribe un comentario para que se entienda el motivo.');
-    else decide.mutate({ request, decision, comment: text || null }, { onSuccess: onClose });
+    const change = { request, comment: comment.trim() || null };
+    const options = { onSuccess: onClose };
+    if (isRequired && !change.comment) {
+      setError('Escribe un comentario para que se entienda el motivo.');
+    } else if (decision) {
+      decide.mutate({ ...change, decision, authorizedOverrunMinor: overrunMinor }, options);
+    } else if (choice === 'close') close.mutate(change, options);
+    else cancel.mutate(change, options);
   };
 
   return (
@@ -84,12 +124,29 @@ function ActionDialog({
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
           {hasLaterStep && (
-            <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
+            <Notice>
               Tienes a tu nombre un paso posterior. Si apruebas este, ese tendrá que decidirlo otra
               persona de administración.
-            </p>
+            </Notice>
           )}
-          {decision && (
+          {overrunMinor !== null && (
+            <Notice>
+              No alcanza el presupuesto. Si apruebas, autorizas que quede{' '}
+              {formatMoney(overrunMinor)} por debajo de cero.
+            </Notice>
+          )}
+          {lacksBudget && (
+            <Notice>
+              {request.team.name} no tiene presupuesto para esa fecha. Hay que crearlo antes de
+              aprobar.
+            </Notice>
+          )}
+          {choice === 'close' && !!request.committedMinor && (
+            <Notice>
+              Se liberarán {formatMoney(request.committedMinor)} que no se han gastado.
+            </Notice>
+          )}
+          {hasComment && !lacksBudget && (
             <FormField
               id="decision-comment"
               label={isRequired ? 'Comentario' : 'Comentario (opcional)'}
@@ -118,10 +175,14 @@ function ActionDialog({
             </Button>
             <Button
               type="submit"
-              variant={choice === 'reject' || choice === 'cancel' ? 'destructive' : 'default'}
-              disabled={isPending}
+              variant={
+                choice === 'reject' || choice === 'cancel' || choice === 'callOff'
+                  ? 'destructive'
+                  : 'default'
+              }
+              disabled={isPending || lacksBudget}
             >
-              {isPending ? 'Guardando…' : confirm}
+              {isPending ? 'Guardando…' : overrunMinor === null ? confirm : 'Autorizar y aprobar'}
             </Button>
           </DialogFooter>
         </form>
@@ -140,8 +201,17 @@ export function RequestActions({ request }: { request: RequestDetail }) {
   return (
     <>
       {can('cancel') && (
-        <Button variant="outline" size="lg" onClick={choose('cancel')}>
-          Cancelar solicitud
+        <Button
+          variant="outline"
+          size="lg"
+          onClick={choose(request.status === 'APPROVED' ? 'callOff' : 'cancel')}
+        >
+          {request.status === 'APPROVED' ? 'Cancelar compra' : 'Cancelar solicitud'}
+        </Button>
+      )}
+      {can('close') && (
+        <Button size="lg" onClick={choose('close')}>
+          Cerrar compra
         </Button>
       )}
       {can('edit') && (

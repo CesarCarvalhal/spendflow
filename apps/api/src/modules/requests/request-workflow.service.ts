@@ -12,13 +12,15 @@ import type { Prisma, Request } from '../../generated/prisma/client.js';
 import type { RequestType, StepOrigin, StepType } from '../../generated/prisma/enums.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { Principal } from '../auth/principal.js';
-import { BudgetsService } from '../budgets/budgets.service.js';
+import { BudgetLedgerService } from '../budgets/budget-ledger.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { FormsService } from '../settings/forms.service.js';
 import type { FormVersionDto } from '../settings/settings.dto.js';
 import { findDeciders } from './deciders.js';
 import { pickRule } from './pick-rule.js';
+import { PurchasesService } from './purchases.service.js';
 import {
+  addComment,
   assertCan,
   assertVersion,
   lockVisibleRequest,
@@ -44,7 +46,8 @@ export class RequestWorkflowService {
   constructor(
     private readonly db: TenantDb,
     private readonly forms: FormsService,
-    private readonly budgets: BudgetsService,
+    private readonly ledger: BudgetLedgerService,
+    private readonly purchases: PurchasesService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
   ) {}
@@ -104,7 +107,7 @@ export class RequestWorkflowService {
       await this.assertUsable(tx, user, request);
       const customValues = await this.checkAnswers(tx, request);
       const { amountMinor, spendDate } = assertComplete(request);
-      if (purchaseId) await this.assertPurchaseIsOpen(tx, request, purchaseId);
+      if (purchaseId) await this.purchases.lockOpen(tx, tenantId, purchaseId);
 
       const rules = await tx.approvalRule.findMany({
         where: { tenantId, isActive: true },
@@ -119,13 +122,14 @@ export class RequestWorkflowService {
       }));
 
       // Without enough money, somebody from finance must have a say.
-      const { status: budgetStatus } = await this.budgets.getImpact(tx, tenantId, {
+      const { budget, missingMinor } = await this.ledger.getImpact(tx, tenantId, {
         teamId,
         spendDate,
         amountMinor: toMinor(amountMinor),
         purchaseId,
       });
-      if (budgetStatus !== 'SUFFICIENT' && !steps.some(({ type }) => type === 'FINANCE')) {
+      const isShort = !budget || missingMinor > 0;
+      if (isShort && !steps.some(({ type }) => type === 'FINANCE')) {
         steps.push({ type: 'FINANCE', assigneeId: null, origin: 'BUDGET' });
       }
 
@@ -165,10 +169,25 @@ export class RequestWorkflowService {
     });
   }
 
-  cancel(user: Principal, id: string, version: number): Promise<void> {
+  /** An approved purchase gives its money back, and needs an explanation. */
+  cancel(
+    user: Principal,
+    id: string,
+    { version, comment }: { version: number; comment?: string | null },
+  ): Promise<void> {
     const { tenantId } = user;
     return this.db.run(tenantId, async (tx) => {
-      const request = await this.lockFor(tx, user, 'cancel', id, version);
+      const request = await lockVisibleRequest(tx, user, id);
+      const { status, type, title, requesterId } = request;
+      const isApprovedPurchase = status === 'APPROVED' && type === 'PURCHASE';
+      if (isApprovedPurchase) await this.purchases.assertCancellable(tx, user, request);
+      else assertCan(user, 'cancel', request);
+      assertVersion(request, version);
+      if (isApprovedPurchase && !comment) throw invalid([{ path: 'comment', code: 'required' }]);
+      const releasedMinor = isApprovedPurchase
+        ? await this.ledger.releaseRest(tx, user, id)
+        : undefined;
+      const commentId = comment ? await addComment(tx, user, id, comment) : undefined;
       await tx.approvalStep.updateMany({
         where: { tenantId, requestId: id, status: { in: ['ACTIVE', 'WAITING'] } },
         data: { status: 'SKIPPED' },
@@ -178,8 +197,16 @@ export class RequestWorkflowService {
         action: 'request.cancelled',
         entityType: 'request',
         entityId: id,
-        fromStatus: request.status,
+        fromStatus: status,
         toStatus: 'CANCELLED',
+        commentId,
+        ...(releasedMinor !== undefined && { data: { releasedMinor } }),
+      });
+      // Finance cancelled it: the requester should read why.
+      await this.notifications.notify(tx, user, [requesterId], {
+        type: 'REQUEST_COMMENTED',
+        requestId: id,
+        data: { title },
       });
     });
   }
@@ -187,7 +214,7 @@ export class RequestWorkflowService {
   private async lockFor(
     tx: TenantTx,
     user: Principal,
-    action: 'edit' | 'submit' | 'cancel',
+    action: 'edit' | 'submit',
     id: string,
     version: number,
   ): Promise<Request> {
@@ -302,19 +329,6 @@ export class RequestWorkflowService {
     );
     if (issues.length > 0) throw invalid(issues.map(toFieldError));
     return values;
-  }
-
-  private async assertPurchaseIsOpen(
-    tx: TenantTx,
-    { tenantId }: Request,
-    purchaseId: string,
-  ): Promise<void> {
-    const [purchase] = await tx.$queryRaw<{ status: string }[]>`
-      SELECT status::text FROM requests
-      WHERE tenant_id = ${tenantId}::uuid AND id = ${purchaseId}::uuid FOR UPDATE`;
-    if (purchase?.status !== 'APPROVED') {
-      throw new AppError('PURCHASE_NOT_AVAILABLE', 'The linked purchase does not admit expenses.');
-    }
   }
 }
 

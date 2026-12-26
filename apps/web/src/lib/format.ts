@@ -36,6 +36,29 @@ export const formatDate = (date: string | null): string =>
   date ? shortDate.format(parseDate(date)) : '—';
 export const formatDateTime = (date: string): string => dateTime.format(parseDate(date));
 
+const longMonth = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' });
+const shortMonth = new Intl.DateTimeFormat(LOCALE, { month: 'short' });
+const compactMoney = new Intl.NumberFormat(LOCALE, {
+  style: 'currency',
+  currency: 'EUR',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
+/** Months are `2027-01`. */
+export const formatMonth = (month: string): string => longMonth.format(parseDate(`${month}-01`));
+export const formatShortMonth = (month: string): string =>
+  shortMonth.format(parseDate(`${month}-01`));
+/** For the axis of a chart. */
+export const formatCompactMoney = (minor: number): string => compactMoney.format(minor / 100);
+
+/** Today where the person is, as a business date. */
+export function today(): string {
+  const now = new Date();
+  const twoDigits = (value: number) => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`;
+}
+
 export const formatRequestNumber = (number: number): string => `SF-${number}`;
 
 export const formatFileSize = (bytes: number): string =>

@@ -2,7 +2,7 @@
 
 El contrato de referencia es el OpenAPI generado (`apps/api/openapi.json`, visible en Swagger). Este documento explica las reglas y describe también lo que aún no existe.
 
-**Implementado (fases 2 y 3):** autenticación, usuarios, equipos, categorías, empresa, avisos y auditoría completos; crear, editar, enviar, cancelar y consultar solicitudes con sus adjuntos; lectura de formularios, reglas y presupuestos. Lo que falta indica su fase con **[F3]** a **[F7]**.
+**Implementado (fases 2 a 5):** autenticación, usuarios, equipos, categorías, empresa, avisos, auditoría, solicitudes, aprobaciones y presupuestos completos; lectura de formularios y reglas. Lo que falta indica su fase con **[F6]** o **[F7]**.
 
 ## Convenciones
 
@@ -126,14 +126,14 @@ Escritura con `settings.manage`.
 
 | Método y ruta | Acceso | Descripción |
 | --- | --- | --- |
-| `GET /requests` | Según alcance | Filtros `type`, `status`, `teamId`, `categoryId`, `requesterId`, `mine`, `from`, `to` (fecha del gasto), `search` y `sort` |
+| `GET /requests` | Según alcance | Filtros `type`, `status`, `teamId`, `categoryId`, `requesterId`, `purchaseId` (gastos de una compra), `mine`, `from`, `to` (fecha del gasto), `search` y `sort` |
 | `POST /requests` | `requests.create` | Crea un borrador |
 | `GET /requests/:id` | Según alcance | Detalle |
 | `PATCH /requests/:id` | Solicitante | Edita |
 | `POST /requests/:id/submit` | Solicitante | Envía o reenvía |
-| `POST /requests/:id/cancel` | Solicitante; `finance.review` en compras aprobadas **[F5]** | Cancela. `comment` obligatorio si estaba aprobada |
+| `POST /requests/:id/cancel` | Solicitante; `finance.review` en compras aprobadas | Cancela. `comment` obligatorio si estaba aprobada |
 | `POST /requests/:id/decisions` | Quien pueda decidir | Aprueba, rechaza o devuelve |
-| `POST /requests/:id/close` **[F5]** | `finance.review` | Cierra una compra ejecutada |
+| `POST /requests/:id/close` | `finance.review` | Cierra una compra ejecutada |
 | `GET /requests/:id/history` | Según alcance | Eventos en orden, con el comentario de cada decisión |
 | `POST /requests/:id/comments` | Según alcance | `{ "body": "…" }`, hasta 2000 caracteres. No en borradores |
 | `POST /requests/:id/attachments` | Solicitante | `multipart/form-data`: un archivo y `fieldKey` opcional |
@@ -184,15 +184,16 @@ En un borrador solo son obligatorios `type`, `categoryId`, `teamId` y `title`. E
   "currentStep": { "id": "…", "type": "FINANCE", "assignee": null, "origin": "RULE" },
   "steps": [],
   "attachments": [],
-  "budget": { "id": "…", "availableMinor": 500000, "neededMinor": 120000, "status": "SUFFICIENT" },
+  "budget": { "id": "…", "availableMinor": 500000, "neededMinor": 120000, "missingMinor": 0, "status": "SUFFICIENT" },
+  "committedMinor": null,
   "purchase": null,
   "allowedActions": ["cancel"]
 }
 ```
 
-`allowedActions` contiene `edit`, `submit`, `cancel`, `approve`, `reject`, `return` y `comment`, según quién consulta y el estado. `purchase` es `null` también cuando quien consulta no puede ver esa compra.
+`allowedActions` contiene `edit`, `submit`, `cancel`, `approve`, `reject`, `return`, `close` y `comment`, según quién consulta y el estado. `purchase` es `null` también cuando quien consulta no puede ver esa compra.
 
-`budget.status`: `SUFFICIENT`, `INSUFFICIENT` o `MISSING`. `budget` es `null` si quien consulta no puede ver ese presupuesto.
+`budget.status`: `SUFFICIENT`, `INSUFFICIENT` o `MISSING`. `missingMinor` es lo que quedaría por debajo de cero al aprobar. `budget` es `null` si la solicitud no está pendiente o quien consulta no puede ver ese presupuesto. `committedMinor` es lo que le queda comprometido a una compra aprobada.
 
 ### Decidir
 
@@ -209,21 +210,21 @@ En un borrador solo son obligatorios `type`, `categoryId`, `teamId` y `title`. E
 
 Comprobaciones, en este orden: visible (`404`), versión, estado, permiso sobre el paso (`FORBIDDEN`), solicitud propia (`SELF_APPROVAL_FORBIDDEN`) y doble decisión (`DUPLICATE_APPROVER`).
 
-**[F5]** `overrideBudget` autoriza un exceso y también exige comentario. Se rechaza fuera de un paso `FINANCE`; el servidor calcula y guarda el importe autorizado.
+`authorizedOverrunMinor` autoriza un exceso y exige comentario. Es el importe que finanzas vio en pantalla (`budget.missingMinor`): si al decidir falta más, se responde `BUDGET_EXCEEDED` y no se aprueba nada. Se guarda lo que realmente faltaba. Fuera de un paso `FINANCE` se rechaza.
 
 ## Presupuestos
 
 | Método y ruta | Acceso | Descripción |
 | --- | --- | --- |
 | `GET /budgets` | Según alcance | Filtros `teamId`, `on` (fecha) |
-| `POST /budgets` **[F5]** | `budgets.manage` | |
+| `POST /budgets` | `budgets.manage` | `teamId`, `name`, `startsOn`, `endsOn`, `amountMinor` |
 | `GET /budgets/:id` | Según alcance | Totales |
-| `PATCH /budgets/:id` **[F5]** | `budgets.manage` | |
-| `DELETE /budgets/:id` **[F5]** | `budgets.manage` | Solo sin movimientos |
-| `GET /budgets/:id/entries` **[F5]** | Responsable, finanzas, administrador | Histórico de movimientos |
-| `GET /budgets/:id/breakdown` **[F5]** | Responsable, finanzas, administrador | Consumo por mes y por categoría |
-| `GET /budgets/:id/commitments` **[F5]** | Responsable, finanzas, administrador | Compras con importe comprometido |
-| `GET /budgets/overview` **[F5]** | `finance.review`, `budgets.manage` o `ADMIN` | Totales de la empresa en una fecha (`?on=`) |
+| `PATCH /budgets/:id` | `budgets.manage` | Todo menos el equipo. El periodo, solo sin movimientos |
+| `DELETE /budgets/:id` | `budgets.manage` | Solo sin movimientos |
+| `GET /budgets/:id/entries` | Responsable, finanzas, administrador | Histórico de movimientos |
+| `GET /budgets/:id/breakdown` | Responsable, finanzas, administrador | Consumo por mes y por categoría |
+| `GET /budgets/:id/commitments` | Responsable, finanzas, administrador | Compras con importe comprometido |
+| `GET /budgets/overview` | `finance.review`, `budgets.manage` o `ADMIN` | Totales de la empresa en una fecha (`?on=`) |
 
 ```json
 {
@@ -238,11 +239,12 @@ Comprobaciones, en este orden: visible (`404`), versión, estado, permiso sobre 
   "availableMinor": 500000,
   "pendingMinor": 75000,
   "consumedPercent": 38,
-  "reachedThreshold": null
+  "reachedThreshold": null,
+  "canSeeDetails": true
 }
 ```
 
-Todos los totales se calculan desde los movimientos. `pendingMinor` y `reachedThreshold` llegan en la fase 5.
+Todos los totales se calculan desde los movimientos. `pendingMinor` no incluye los gastos vinculados a una compra, porque su dinero ya está comprometido. `canSeeDetails` indica si quien consulta puede pedir movimientos y desgloses; si no, reciben `403`.
 
 ## Avisos
 

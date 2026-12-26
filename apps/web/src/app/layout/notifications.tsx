@@ -42,7 +42,10 @@ function NotificationList({ onOpen }: { onOpen: () => void }) {
                       {NOTIFICATION_LABELS[item.type]}
                       {!item.isRead && <span className="sr-only"> (sin leer)</span>}
                     </span>
-                    <span className="block truncate text-muted-foreground">{item.data.title}</span>
+                    <span className="block truncate text-muted-foreground">
+                      {item.data.title}
+                      {item.data.threshold && ` · Consumido el ${item.data.threshold} %`}
+                    </span>
                     <span className="text-xs text-muted-foreground">
                       {formatDateTime(item.createdAt)}
                     </span>

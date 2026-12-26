@@ -30,8 +30,10 @@ import { Authenticated, RequirePermission } from '../auth/access.js';
 import { CurrentUser, type Principal } from '../auth/principal.js';
 import { ApprovalsService } from './approvals.service.js';
 import { AttachmentsService, type UploadedDocument } from './attachments.service.js';
+import { PurchasesService } from './purchases.service.js';
 import { RequestWorkflowService } from './request-workflow.service.js';
 import {
+  CancelRequestDto,
   CreateCommentDto,
   CreateRequestDto,
   DecisionDto,
@@ -57,6 +59,7 @@ export class RequestsController {
     private readonly requests: RequestsService,
     private readonly workflow: RequestWorkflowService,
     private readonly approvals: ApprovalsService,
+    private readonly purchases: PurchasesService,
     private readonly attachments: AttachmentsService,
   ) {}
 
@@ -118,9 +121,22 @@ export class RequestsController {
   async cancel(
     @CurrentUser() user: Principal,
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: CancelRequestDto,
+  ): Promise<RequestDetailDto> {
+    await this.workflow.cancel(user, id, body);
+    return this.requests.get(user, id);
+  }
+
+  @Post(':id/close')
+  @RequirePermission('finance.review')
+  @HttpCode(200)
+  @ApiOkResponse({ type: RequestDetailDto })
+  async close(
+    @CurrentUser() user: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() { version }: RequestVersionDto,
   ): Promise<RequestDetailDto> {
-    await this.workflow.cancel(user, id, version);
+    await this.purchases.close(user, id, version);
     return this.requests.get(user, id);
   }
 

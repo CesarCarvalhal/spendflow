@@ -2,10 +2,13 @@ import { ChartPie } from 'lucide-react';
 import { Link } from 'react-router';
 import { BudgetBar, BudgetLegend } from '@/components/shared/budget-bar';
 import { PageHeader } from '@/components/shared/page-header';
-import { EmptyState, QueryState } from '@/components/shared/states';
-import { useBudgets, useSession } from '@/lib/api/hooks';
+import { Panel } from '@/components/shared/panel';
+import { EmptyState, LoadingRows, QueryState } from '@/components/shared/states';
+import { ThresholdBadge } from '@/components/shared/threshold-badge';
+import { useBudgets, useBudgetsOverview, useSession } from '@/lib/api/hooks';
 import type { Budget } from '@/lib/api/types';
-import { formatWholeMoney } from '@/lib/format';
+import { formatWholeMoney, today } from '@/lib/format';
+import { BudgetFigures } from './budget-figures';
 
 function BudgetCard({ budget }: { budget: Budget }) {
   return (
@@ -31,24 +34,43 @@ function BudgetCard({ budget }: { budget: Budget }) {
         </p>
       </div>
       <BudgetBar budget={budget} />
+      <ThresholdBadge budget={budget} />
     </Link>
   );
 }
 
+function CompanyTotals() {
+  return (
+    <Panel title="Toda la empresa, hoy">
+      <QueryState query={useBudgetsOverview(today())} loading={<LoadingRows rows={2} />}>
+        {(totals) => (
+          <>
+            <BudgetBar budget={totals} />
+            <BudgetFigures totals={totals} />
+          </>
+        )}
+      </QueryState>
+    </Panel>
+  );
+}
+
 export function BudgetsPage() {
-  const { role } = useSession();
+  const { role, permissions } = useSession();
+  const seesCompany =
+    permissions.includes('finance.review') || permissions.includes('budgets.manage');
   const budgets = useBudgets();
   return (
     <>
       <PageHeader
         title="Presupuestos"
         description={
-          role === 'EMPLOYEE'
+          role === 'EMPLOYEE' && !seesCompany
             ? 'Lo que queda disponible en tus equipos.'
             : 'Consumido, comprometido y disponible por equipo.'
         }
         actions={<BudgetLegend />}
       />
+      {seesCompany && <CompanyTotals />}
       <QueryState query={budgets}>
         {(items) =>
           items.length === 0 ? (

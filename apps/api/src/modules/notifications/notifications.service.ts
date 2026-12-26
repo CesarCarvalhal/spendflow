@@ -17,7 +17,9 @@ export class NotificationsService {
     tx: TenantTx,
     actor: Principal,
     userIds: string[],
-    about: { type: NotificationType; requestId: string; data: Prisma.InputJsonObject },
+    about: { type: NotificationType; data: Prisma.InputJsonObject } & (
+      { requestId: string } | { budgetId: string }
+    ),
   ): Promise<void> {
     const { tenantId } = actor;
     const recipients = new Set(userIds.filter((userId) => userId !== actor.userId));

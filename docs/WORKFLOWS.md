@@ -84,8 +84,6 @@ Todo en una transacción:
 
 ### Decidir
 
-El circuito de decisiones funciona desde la fase 4. Lo que toca al presupuesto en este diagrama (autorizar excesos, añadir el paso `FINANCE` a mitad y registrar movimientos) llega en la fase 5: **hoy aprobar no comprueba ni mueve presupuesto**.
-
 ```mermaid
 flowchart TD
     A[Decisión] --> B[Bloquear solicitud<br/>y comprobar versión, estado y permisos]
@@ -115,7 +113,7 @@ flowchart TD
 - Cada decisión guarda persona, fecha y comentario, y deja un evento de auditoría con estado anterior y nuevo.
 - Al rechazar, devolver o cancelar, los pasos sin decidir quedan como `SKIPPED`.
 - Un responsable nunca se queda bloqueado por falta de presupuesto: su aprobación se guarda y la solicitud pasa a finanzas.
-- **Finanzas autoriza un importe concreto**, el que falta en ese momento, y vale para esa ronda. Si al terminar falta más, porque otra solicitud gastó antes, se añade un paso `FINANCE`.
+- **Finanzas autoriza un importe concreto**, el que ve en pantalla, y vale para esa ronda. Si al confirmar ya falta más, no se aprueba y se le muestra el importe nuevo. Si al terminar falta más, porque otra solicitud gastó antes, se añade un paso `FINANCE`.
 - Ese paso añadido puede decidirlo quien ya decidió el paso de finanzas de la regla. Es la única excepción a «nadie decide dos pasos».
 - Cada decisión avisa a quien le afecta. Ver [Avisos](#avisos).
 
@@ -169,12 +167,12 @@ Los movimientos nunca se editan ni se borran.
 
 1. **Imputación.** Se usa el presupuesto del equipo cuyo periodo contiene la fecha de la solicitud: prevista en compras, real en gastos.
 2. **Sin solapes.** Un equipo no puede tener dos presupuestos para el mismo día.
-3. **Solo cuenta lo aprobado.** Lo pendiente se muestra, pero no reserva dinero. **[D-6]**
+3. **Solo cuenta lo aprobado.** Lo pendiente se muestra, pero no reserva dinero. No incluye gastos vinculados, que ya están comprometidos por su compra. **[D-6]**
 4. **Comprobación.** El disponible se mira al enviar (para avisar y añadir finanzas), en el paso de finanzas y, de forma definitiva y con bloqueo, en la última aprobación.
 5. **Exceso.** Solo finanzas puede autorizarlo, con comentario y por un importe concreto. El disponible queda negativo y visible. Nunca ocurre por concurrencia. **[D-7]**
 6. **Sin presupuesto no hay aprobación final.** Debe crearse antes, aunque sea de 0 €, para que todo movimiento tenga dónde anotarse.
 7. **Importe del presupuesto.** Se puede ampliar siempre. No se puede reducir por debajo de comprometido + consumido.
-8. **Equipo y periodo.** No cambian si ya hay movimientos. Un presupuesto con movimientos no se borra.
+8. **Equipo y periodo.** El equipo no cambia nunca; el periodo, solo si no hay movimientos. Un presupuesto con movimientos no se borra.
 9. **Moneda.** La de la empresa. Todos los importes son enteros en unidades mínimas (céntimos).
 
 ### Gastos vinculados a una compra
@@ -205,7 +203,7 @@ Los movimientos nunca se editan ni se borran.
 ### Alertas de consumo
 
 - Umbrales por empresa, configurables: 70, 85 y 100 % por defecto. Se miden sobre lo **consumido**.
-- Al aprobar un gasto se compara el porcentaje de antes y el de después. Si cruza uno o varios umbrales, se envía un único aviso con el más alto a los responsables del equipo y a quien tenga `budgets.manage`.
+- Al aprobar un gasto se compara el porcentaje de antes y el de después. Si cruza uno o varios umbrales, se envía un único aviso con el más alto a los responsables del equipo, a quien tenga `budgets.manage` y a los administradores, salvo a quien aprobó.
 - Un presupuesto de 0 € se considera al 100 % con cualquier consumo.
 - Si se amplía el presupuesto y se vuelve a cruzar un umbral, se avisa otra vez.
 
@@ -269,6 +267,6 @@ Son internos de la aplicación; no hay correos. Se crean en la misma transacció
 | `APPROVAL_REQUESTED` | Quienes pueden decidir el paso que se activa, sin incluir administradores que solo podrían sustituir. Si no queda nadie más que pueda decidirlo, se avisa a los administradores |
 | `REQUEST_RETURNED`, `REQUEST_APPROVED`, `REQUEST_REJECTED` | Solicitante |
 | `REQUEST_COMMENTED` | Solicitante y quienes ya han decidido o comentado |
-| `BUDGET_THRESHOLD_REACHED` | Responsables del equipo y `budgets.manage` |
+| `BUDGET_THRESHOLD_REACHED` | Responsables del equipo, `budgets.manage` y administradores |
 
 Un aviso no da acceso: si la persona ya no puede ver la solicitud, al abrirlo recibe `404`.

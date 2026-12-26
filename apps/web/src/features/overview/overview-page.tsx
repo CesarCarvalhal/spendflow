@@ -15,7 +15,7 @@ import {
   useSession,
 } from '@/lib/api/hooks';
 import type { Budget, RequestStatus } from '@/lib/api/types';
-import { formatWholeMoney } from '@/lib/format';
+import { formatWholeMoney, today } from '@/lib/format';
 
 const total = (budgets: Budget[] | undefined, key: 'availableMinor' | 'committedMinor') =>
   budgets ? formatWholeMoney(budgets.reduce((sum, budget) => sum + budget[key], 0)) : '…';
@@ -33,7 +33,7 @@ function PanelLink({ to, children }: { to: string; children: string }) {
 }
 
 function BudgetsPanel() {
-  const budgets = useBudgets();
+  const budgets = useBudgets(today());
   return (
     <Panel title="Presupuesto por equipo" action={<PanelLink to="/budgets">Ver todos</PanelLink>}>
       <QueryState query={budgets} loading={<LoadingRows rows={2} />}>
@@ -113,7 +113,7 @@ function PendingRequests() {
 }
 
 function EmployeeStats() {
-  const budgets = useBudgets();
+  const budgets = useBudgets(today());
   return (
     <>
       <StatCard
@@ -145,7 +145,7 @@ function EmployeeStats() {
 }
 
 function ApproverStats() {
-  const budgets = useBudgets();
+  const budgets = useBudgets(today());
   return (
     <>
       <StatCard

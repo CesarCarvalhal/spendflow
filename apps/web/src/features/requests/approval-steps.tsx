@@ -1,6 +1,6 @@
 import { Check, CircleDashed, Clock, Minus, Undo2, X } from 'lucide-react';
 import type { ApprovalStep, StepStatus } from '@/lib/api/types';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, formatMoney } from '@/lib/format';
 import { STEP_LABELS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
@@ -51,6 +51,9 @@ export function ApprovalSteps({ steps }: { steps: ApprovalStep[] }) {
                   <span className="font-normal text-muted-foreground"> · {step.assignee.name}</span>
                 )}
               </p>
+              {step.origin === 'BUDGET' && (
+                <p className="text-xs text-muted-foreground">Añadido por falta de presupuesto</p>
+              )}
               <p className="text-xs text-muted-foreground">
                 {label}
                 {step.decidedBy && step.decidedAt && (
@@ -60,6 +63,11 @@ export function ApprovalSteps({ steps }: { steps: ApprovalStep[] }) {
                   </>
                 )}
               </p>
+              {step.authorizedOverrunMinor !== null && (
+                <p className="text-xs text-muted-foreground">
+                  Autorizó un exceso de {formatMoney(step.authorizedOverrunMinor)}
+                </p>
+              )}
             </div>
           </li>
         );

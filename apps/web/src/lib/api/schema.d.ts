@@ -532,6 +532,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/requests/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RequestsController_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/requests/{id}/decisions": {
         parameters: {
             query?: never;
@@ -637,6 +653,22 @@ export interface paths {
         };
         get: operations["BudgetsController_list"];
         put?: never;
+        post: operations["BudgetsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budgets/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BudgetsController_overview"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -652,6 +684,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["BudgetsController_get"];
+        put?: never;
+        post?: never;
+        delete: operations["BudgetsController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["BudgetsController_update"];
+        trace?: never;
+    };
+    "/api/v1/budgets/{id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BudgetsController_entries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budgets/{id}/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BudgetsController_breakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budgets/{id}/commitments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BudgetsController_commitments"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1109,6 +1189,7 @@ export interface components {
             decidedBy: components["schemas"]["RefDto"] | null;
             /** Format: date-time */
             decidedAt: string | null;
+            authorizedOverrunMinor: number | null;
         };
         RequestAttachmentDto: {
             /** Format: uuid */
@@ -1133,10 +1214,12 @@ export interface components {
             availableMinor: number;
             /** @description What the request takes from the available amount: only the excess in linked expenses. */
             neededMinor: number;
+            /** @description How far below zero the budget would end. Finance authorizes this amount. */
+            missingMinor: number;
             status: components["schemas"]["BudgetStatus"];
         };
         /** @enum {string} */
-        RequestAction: "edit" | "submit" | "cancel" | "approve" | "reject" | "return" | "comment";
+        RequestAction: "edit" | "submit" | "cancel" | "approve" | "reject" | "return" | "close" | "comment";
         RequestDetailDto: {
             /** Format: uuid */
             id: string;
@@ -1171,6 +1254,8 @@ export interface components {
             purchase: components["schemas"]["LinkedPurchaseDto"] | null;
             /** @description Only while it is not resolved and has amount and date. Null also when the person cannot see that budget. */
             budget: components["schemas"]["BudgetImpactDto"] | null;
+            /** @description What an approved purchase still holds without its expense. */
+            committedMinor: number | null;
             allowedActions: components["schemas"]["RequestAction"][];
         };
         UpdateRequestDto: {
@@ -1204,6 +1289,12 @@ export interface components {
             /** @description The one the person was looking at. */
             version: number;
         };
+        CancelRequestDto: {
+            /** @description The one the person was looking at. */
+            version: number;
+            /** @description Required to cancel an approved purchase. */
+            comment?: string | null;
+        };
         /** @enum {string} */
         Decision: "APPROVE" | "REJECT" | "RETURN";
         DecisionDto: {
@@ -1215,8 +1306,10 @@ export interface components {
              */
             stepId: string;
             decision: components["schemas"]["Decision"];
-            /** @description Required to reject and to return. */
+            /** @description Required to reject, to return and to authorize an overrun. */
             comment?: string | null;
+            /** @description Only to approve a finance step: the `missingMinor` that the person saw and accepts. */
+            authorizedOverrunMinor?: number | null;
         };
         CreateCommentDto: {
             body: string;
@@ -1246,6 +1339,16 @@ export interface components {
             total: number;
         };
         BudgetDto: {
+            amountMinor: number;
+            /** @description Approved purchases without their expense yet. */
+            committedMinor: number;
+            consumedMinor: number;
+            /** @description Negative when finance authorized an overrun. */
+            availableMinor: number;
+            /** @description Waiting for approval; it reserves nothing. Without the expenses of a purchase, whose money is already committed. */
+            pendingMinor: number;
+            /** @description Rounded down. 100 when there is no amount and something is spent. */
+            consumedPercent: number;
             /** Format: uuid */
             id: string;
             name: string;
@@ -1257,14 +1360,10 @@ export interface components {
              * @description Included.
              */
             endsOn: string;
-            amountMinor: number;
-            /** @description Approved purchases without their expense yet. */
-            committedMinor: number;
-            consumedMinor: number;
-            /** @description Negative when finance authorized an overrun. */
-            availableMinor: number;
-            /** @description Rounded down. 0 when the budget has no amount. */
-            consumedPercent: number;
+            /** @description The highest alert threshold of the company that the consumption has reached. */
+            reachedThreshold: number | null;
+            /** @description Entries, breakdown and commitments. */
+            canSeeDetails: boolean;
         };
         BudgetPageDto: {
             items: components["schemas"]["BudgetDto"][];
@@ -1272,11 +1371,117 @@ export interface components {
             pageSize: number;
             total: number;
         };
+        CreateBudgetDto: {
+            /** Format: uuid */
+            teamId: string;
+            /** @example 2027 */
+            name: string;
+            /** Format: date */
+            startsOn: string;
+            /**
+             * Format: date
+             * @description Included.
+             */
+            endsOn: string;
+            amountMinor: number;
+        };
+        BudgetsOverviewDto: {
+            amountMinor: number;
+            /** @description Approved purchases without their expense yet. */
+            committedMinor: number;
+            consumedMinor: number;
+            /** @description Negative when finance authorized an overrun. */
+            availableMinor: number;
+            /** @description Waiting for approval; it reserves nothing. Without the expenses of a purchase, whose money is already committed. */
+            pendingMinor: number;
+            /** @description Rounded down. 100 when there is no amount and something is spent. */
+            consumedPercent: number;
+            /** Format: date */
+            on: string;
+            /** @description How many budgets add up here. */
+            budgets: number;
+        };
+        UpdateBudgetDto: {
+            name?: string;
+            /** Format: date */
+            startsOn?: string;
+            /**
+             * Format: date
+             * @description Included.
+             */
+            endsOn?: string;
+            amountMinor?: number;
+        };
+        /** @enum {string} */
+        BudgetEntryType: "COMMIT" | "RELEASE" | "CONSUME";
+        RequestRefDto: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+            title: string;
+        };
+        BudgetEntryDto: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["BudgetEntryType"];
+            amountMinor: number;
+            /** @description The request that caused it. */
+            request: components["schemas"]["RequestRefDto"];
+            /** @description Whoever made the last decision. */
+            actor: components["schemas"]["RefDto"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BudgetEntryPageDto: {
+            items: components["schemas"]["BudgetEntryDto"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
+        MonthConsumptionDto: {
+            /**
+             * @description Month of the expense, not of its approval.
+             * @example 2027-01
+             */
+            month: string;
+            consumedMinor: number;
+        };
+        CategoryConsumptionDto: {
+            category: components["schemas"]["RefDto"];
+            consumedMinor: number;
+        };
+        BudgetBreakdownDto: {
+            /** @description Only months with expenses, in order. */
+            byMonth: components["schemas"]["MonthConsumptionDto"][];
+            /** @description The highest first. */
+            byCategory: components["schemas"]["CategoryConsumptionDto"][];
+        };
+        BudgetCommitmentDto: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+            title: string;
+            supplier: string | null;
+            /** Format: date */
+            spendDate: string | null;
+            /** @description What was approved. */
+            amountMinor: number;
+            /** @description What is left without its expense. */
+            committedMinor: number;
+        };
+        BudgetCommitmentPageDto: {
+            items: components["schemas"]["BudgetCommitmentDto"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
         /** @enum {string} */
         NotificationType: "APPROVAL_REQUESTED" | "REQUEST_RETURNED" | "REQUEST_APPROVED" | "REQUEST_REJECTED" | "REQUEST_COMMENTED" | "BUDGET_THRESHOLD_REACHED";
         NotificationDataDto: {
-            /** @description Title of the request, or name of the budget. */
+            /** @description Title of the request, or team of the budget. */
             title: string;
+            /** @description Percentage reached, in budget alerts. */
+            threshold?: number;
         };
         NotificationDto: {
             /** Format: uuid */
@@ -1301,7 +1506,7 @@ export interface components {
             count: number;
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_ERROR" | "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "FORBIDDEN" | "SELF_APPROVAL_FORBIDDEN" | "DUPLICATE_APPROVER" | "NOT_FOUND" | "VERSION_CONFLICT" | "INVALID_TRANSITION" | "FORM_OUTDATED" | "PURCHASE_NOT_AVAILABLE" | "ACCOUNT_SHARED" | "LAST_ADMIN" | "DUPLICATE_VALUE" | "TOKEN_EXPIRED" | "FILE_TOO_LARGE" | "UNSUPPORTED_FILE_TYPE" | "RATE_LIMITED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_ERROR" | "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "FORBIDDEN" | "SELF_APPROVAL_FORBIDDEN" | "DUPLICATE_APPROVER" | "NOT_FOUND" | "VERSION_CONFLICT" | "INVALID_TRANSITION" | "FORM_OUTDATED" | "BUDGET_NOT_FOUND" | "BUDGET_EXCEEDED" | "BUDGET_OVERLAP" | "BUDGET_IN_USE" | "PURCHASE_NOT_AVAILABLE" | "PURCHASE_HAS_PENDING_EXPENSES" | "PURCHASE_HAS_EXPENSES" | "ACCOUNT_SHARED" | "LAST_ADMIN" | "DUPLICATE_VALUE" | "TOKEN_EXPIRED" | "FILE_TOO_LARGE" | "UNSUPPORTED_FILE_TYPE" | "RATE_LIMITED" | "INTERNAL_ERROR";
         FieldErrorDto: {
             /** @example email */
             path: string;
@@ -2468,6 +2673,8 @@ export interface operations {
                 teamId?: string;
                 categoryId?: string;
                 requesterId?: string;
+                /** @description Expenses linked to this purchase. */
+                purchaseId?: string;
                 /** @description Only the ones created by the person who asks. */
                 mine?: boolean;
                 /** @description First spend date, included. */
@@ -2634,6 +2841,40 @@ export interface operations {
         };
     };
     RequestsController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDetailDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    RequestsController_close: {
         parameters: {
             query?: never;
             header?: never;
@@ -2937,6 +3178,69 @@ export interface operations {
             };
         };
     };
+    BudgetsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBudgetDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    BudgetsController_overview: {
+        parameters: {
+            query?: {
+                /** @description Budgets whose period includes this day. */
+                on?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetsOverviewDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
     BudgetsController_get: {
         parameters: {
             query?: never;
@@ -2954,6 +3258,164 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BudgetDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    BudgetsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    BudgetsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBudgetDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    BudgetsController_entries: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetEntryPageDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    BudgetsController_breakdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetBreakdownDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    BudgetsController_commitments: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetCommitmentPageDto"];
                 };
             };
             /** @description Any error */

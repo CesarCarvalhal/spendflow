@@ -54,6 +54,11 @@ export class RequestsQuery extends PageQuery {
   @IsUUID()
   requesterId?: string;
 
+  @ApiPropertyOptional({ format: 'uuid', description: 'Expenses linked to this purchase.' })
+  @IsOptional()
+  @IsUUID()
+  purchaseId?: string;
+
   @ApiPropertyOptional({ description: 'Only the ones created by the person who asks.' })
   @IsOptional()
   @ToBoolean()
@@ -180,6 +185,19 @@ export class UpdateRequestDto extends RequestFieldsDto {
   categoryId?: string;
 }
 
+export class CancelRequestDto extends RequestVersionDto {
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    maxLength: 2000,
+    description: 'Required to cancel an approved purchase.',
+  })
+  @IsOptional()
+  @IsText(2000)
+  comment?: string | null;
+}
+
 export const DECISIONS = ['APPROVE', 'REJECT', 'RETURN'] as const;
 export type Decision = (typeof DECISIONS)[number];
 
@@ -197,11 +215,24 @@ export class DecisionDto extends RequestVersionDto {
     required: false,
     nullable: true,
     maxLength: 2000,
-    description: 'Required to reject and to return.',
+    description: 'Required to reject, to return and to authorize an overrun.',
   })
   @IsOptional()
   @IsText(2000)
   comment?: string | null;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    nullable: true,
+    description:
+      'Only to approve a finance step: the `missingMinor` that the person saw and accepts.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(10_000_000_000_000)
+  authorizedOverrunMinor?: number | null;
 }
 
 export class CreateCommentDto {
@@ -307,6 +338,9 @@ class RequestStepDto extends CurrentStepDto {
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   decidedAt!: string | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  authorizedOverrunMinor!: number | null;
 }
 
 export class RequestAttachmentDto {
@@ -390,6 +424,13 @@ export class RequestDetailDto extends RequestSummaryDto {
       'Only while it is not resolved and has amount and date. Null also when the person cannot see that budget.',
   })
   budget!: BudgetImpactDto | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'What an approved purchase still holds without its expense.',
+  })
+  committedMinor!: number | null;
 
   @ApiProperty({ enum: REQUEST_ACTIONS, enumName: 'RequestAction', isArray: true })
   allowedActions!: RequestAction[];

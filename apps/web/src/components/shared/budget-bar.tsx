@@ -1,8 +1,12 @@
-import type { Budget } from '@/lib/api/types';
+import type { BudgetTotals } from '@/lib/api/types';
 import { formatWholeMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-export function BudgetBar({ budget }: { budget: Budget }) {
+export function BudgetBar({
+  budget,
+}: {
+  budget: BudgetTotals & { reachedThreshold?: number | null };
+}) {
   const share = (minor: number) =>
     `${budget.amountMinor > 0 ? Math.min(100, (minor / budget.amountMinor) * 100) : 0}%`;
   return (
@@ -12,7 +16,7 @@ export function BudgetBar({ budget }: { budget: Budget }) {
       className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-secondary"
     >
       <span
-        className={cn('bg-primary', budget.consumedPercent >= 85 && 'bg-warning')}
+        className={cn('bg-primary', budget.reachedThreshold && 'bg-warning')}
         style={{ width: share(budget.consumedMinor) }}
       />
       <span className="bg-primary/35" style={{ width: share(budget.committedMinor) }} />

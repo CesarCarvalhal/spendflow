@@ -8,11 +8,11 @@ import { RequestRows } from '@/components/shared/request-list';
 import { DetailState, EmptyState, QueryState } from '@/components/shared/states';
 import { useBudgets, useRequests, useTeam } from '@/lib/api/hooks';
 import type { Team } from '@/lib/api/types';
-import { formatWholeMoney } from '@/lib/format';
+import { formatWholeMoney, today } from '@/lib/format';
 
 function TeamContent({ team }: { team: Team }) {
   const requests = useRequests({ teamId: team.id, pageSize: 5 });
-  const budgets = useBudgets();
+  const budgets = useBudgets(today());
   const { length } = team.members;
   return (
     <>

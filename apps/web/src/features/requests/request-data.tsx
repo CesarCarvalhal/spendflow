@@ -75,13 +75,20 @@ export function RequestData({ request }: { request: RequestDetail }) {
 /** Nothing once it is resolved: from then on the figures are those of the budget itself. */
 export function BudgetImpact({ request }: { request: RequestDetail }) {
   if (!request.budget) return null;
-  const { availableMinor, neededMinor, status } = request.budget;
+  const { availableMinor, neededMinor, missingMinor, status } = request.budget;
+  const isSent = request.status === 'PENDING_APPROVAL';
+  const isAuthorized = request.steps.some(
+    ({ authorizedOverrunMinor }) =>
+      authorizedOverrunMinor !== null && authorizedOverrunMinor >= missingMinor,
+  );
   const title = `Presupuesto de ${request.team.name}`;
   if (status === 'MISSING') {
     return (
       <Panel title={title}>
         <p className="text-sm text-pretty text-muted-foreground">
-          No hay presupuesto para esa fecha. Se puede enviar, pero finanzas tendrá que revisarla.
+          {isSent
+            ? 'No hay presupuesto para esa fecha. Hay que crearlo para poder aprobarla.'
+            : 'No hay presupuesto para esa fecha. Se puede enviar, pero finanzas tendrá que revisarla.'}
         </p>
       </Panel>
     );
@@ -103,7 +110,11 @@ export function BudgetImpact({ request }: { request: RequestDetail }) {
       </dl>
       <p className="mt-4 text-xs text-pretty text-muted-foreground">
         {isShort
-          ? 'No alcanza. Se puede enviar, pero finanzas tendrá que autorizar el exceso.'
+          ? isSent
+            ? isAuthorized
+              ? 'No alcanza, pero finanzas ya ha autorizado el exceso.'
+              : 'No alcanza: finanzas tendrá que autorizar el exceso.'
+            : 'No alcanza. Se puede enviar, pero finanzas tendrá que autorizar el exceso.'
           : 'Una solicitud pendiente no reserva dinero: solo cuenta cuando se aprueba.'}
       </p>
     </Panel>

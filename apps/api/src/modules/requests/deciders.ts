@@ -4,6 +4,19 @@ import type { ApprovalStep, Prisma, Request } from '../../generated/prisma/clien
 import type { Principal } from '../auth/principal.js';
 
 type Step = Pick<ApprovalStep, 'type' | 'assigneeId'>;
+type RoundStep = Step & Pick<ApprovalStep, 'origin' | 'status' | 'decidedById'>;
+
+/**
+ * People who cannot decide `next` because they already decided in the round. Whoever reviewed it
+ * for finance can review it again when the money runs out halfway.
+ */
+export const whoDecided = (
+  steps: readonly RoundStep[],
+  next: Pick<ApprovalStep, 'origin'>,
+): string[] =>
+  steps.flatMap(({ type, decidedById }) =>
+    decidedById && !(next.origin === 'BUDGET' && type === 'FINANCE') ? [decidedById] : [],
+  );
 
 /** The step is theirs. An admin can also decide the rest, as a substitute. */
 export function isOwnStep(user: Principal, step: Step, isManager: boolean): boolean {
@@ -18,7 +31,7 @@ export function whyCannotDecide(
   user: Principal,
   request: Pick<Request, 'requesterId'>,
   /** Of the current round. */
-  steps: readonly Pick<ApprovalStep, 'type' | 'assigneeId' | 'status' | 'decidedById'>[],
+  steps: readonly RoundStep[],
   isManager: boolean,
 ): Extract<
   ErrorCode,
@@ -29,7 +42,7 @@ export function whyCannotDecide(
   if (user.role !== 'ADMIN' && !isOwnStep(user, active, isManager)) return 'FORBIDDEN';
   // These two bind admins as well.
   if (request.requesterId === user.userId) return 'SELF_APPROVAL_FORBIDDEN';
-  if (steps.some(({ decidedById }) => decidedById === user.userId)) return 'DUPLICATE_APPROVER';
+  if (whoDecided(steps, active).includes(user.userId)) return 'DUPLICATE_APPROVER';
   return null;
 }
 

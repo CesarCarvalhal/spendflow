@@ -167,9 +167,18 @@ export const useSubmitRequest = () =>
   useRequestMutation(({ id, version }: RequestDetail) =>
     api('post', '/api/v1/requests/{id}/submit', { path: { id }, body: { version } }),
   );
+interface RequestChange {
+  request: RequestDetail;
+  comment: string | null;
+}
+
 export const useCancelRequest = () =>
-  useRequestMutation(({ id, version }: RequestDetail) =>
-    api('post', '/api/v1/requests/{id}/cancel', { path: { id }, body: { version } }),
+  useRequestMutation(({ request: { id, version }, comment }: RequestChange) =>
+    api('post', '/api/v1/requests/{id}/cancel', { path: { id }, body: { version, comment } }),
+  );
+export const useCloseRequest = () =>
+  useRequestMutation(({ request: { id, version } }: RequestChange) =>
+    api('post', '/api/v1/requests/{id}/close', { path: { id }, body: { version } }),
   );
 
 export function useDecideRequest() {
@@ -179,14 +188,21 @@ export function useDecideRequest() {
       request: { id, version, currentStep },
       decision,
       comment,
-    }: {
-      request: RequestDetail;
+      authorizedOverrunMinor,
+    }: RequestChange & {
       decision: Decision;
-      comment: string | null;
+      /** What finance saw that was missing, and accepts. */
+      authorizedOverrunMinor: number | null;
     }) =>
       api('post', '/api/v1/requests/{id}/decisions', {
         path: { id },
-        body: { version, stepId: currentStep?.id ?? '', decision, comment },
+        body: {
+          version,
+          stepId: currentStep?.id ?? '',
+          decision,
+          comment,
+          authorizedOverrunMinor,
+        },
       }),
     // Most likely somebody else decided first: show it.
     () => client.invalidateQueries({ queryKey: ['requests'] }),
@@ -251,10 +267,12 @@ export const useRemoveAttachment = (requestId: string) =>
 
 // --- Budgets ---
 
-export const useBudgets = () =>
+/** Of every period, or only the ones in effect on a day. */
+export const useBudgets = (on?: string) =>
   useQuery({
-    queryKey: ['budgets', 'list'],
-    queryFn: ({ signal }) => api('get', '/api/v1/budgets', { query: WHOLE_LIST }, signal),
+    queryKey: ['budgets', 'list', on],
+    queryFn: ({ signal }) =>
+      api('get', '/api/v1/budgets', { query: { ...WHOLE_LIST, on } }, signal),
     select: ({ items }) => items,
   });
 
@@ -262,6 +280,42 @@ export const useBudget = (id: string) =>
   useQuery({
     queryKey: ['budgets', 'detail', id],
     queryFn: ({ signal }) => api('get', '/api/v1/budgets/{id}', { path: { id } }, signal),
+  });
+
+export const useBudgetsOverview = (on: string) =>
+  useQuery({
+    queryKey: ['budgets', 'overview', on],
+    queryFn: ({ signal }) => api('get', '/api/v1/budgets/overview', { query: { on } }, signal),
+  });
+
+export const useBudgetBreakdown = (id: string) =>
+  useQuery({
+    queryKey: ['budgets', 'breakdown', id],
+    queryFn: ({ signal }) => api('get', '/api/v1/budgets/{id}/breakdown', { path: { id } }, signal),
+  });
+
+export const useBudgetEntries = (id: string, page: number, pageSize: number) =>
+  useQuery({
+    queryKey: ['budgets', 'entries', id, page],
+    queryFn: ({ signal }) =>
+      api(
+        'get',
+        '/api/v1/budgets/{id}/entries',
+        { path: { id }, query: { page, pageSize } },
+        signal,
+      ),
+  });
+
+export const useBudgetCommitments = (id: string, page: number, pageSize: number) =>
+  useQuery({
+    queryKey: ['budgets', 'commitments', id, page],
+    queryFn: ({ signal }) =>
+      api(
+        'get',
+        '/api/v1/budgets/{id}/commitments',
+        { path: { id }, query: { page, pageSize } },
+        signal,
+      ),
   });
 
 // --- Organization ---
