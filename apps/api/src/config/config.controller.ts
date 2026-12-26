@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiProperty } from '@nestjs/swagger';
+import { Public } from '../modules/auth/access.js';
 import { Env } from './env.js';
 
 export class PublicConfigDto {
@@ -8,6 +9,7 @@ export class PublicConfigDto {
 }
 
 @Controller('config')
+@Public()
 export class ConfigController {
   constructor(private readonly env: Env) {}
 

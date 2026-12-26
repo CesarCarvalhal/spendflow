@@ -41,22 +41,26 @@ Queda para su fase, y la interfaz no muestra botones que aún no funcionen:
 
 | Qué falta | Fase |
 | --- | --- |
-| Acceso, invitaciones y errores reales de la API | 2 |
-| Detalle de equipo (`/team/:id`) | 2 |
+| Pantallas de acceso e invitación, y conexión con la API | 3 |
+| Detalle de equipo (`/team/:id`) | 3 |
 | Formulario por pasos con campos configurables y descarga de adjuntos | 3 |
 | Cerrar una compra | 5 |
 | Editar usuarios, equipos, presupuestos y configuración | 6 |
 
 ## Fase 2 · Backend y base de datos
 
+**Estado (26-12-2026):** implementada y probada en local. Es solo de API: la web sigue con datos ficticios y se conecta en la fase 3, cuando se puedan crear solicitudes. Conectarla antes la dejaría a medias entre datos reales y ficticios.
+
 - **Primero:** migración que separa la cuenta (`users`) de la pertenencia (`memberships`), con su RLS y pruebas.
 - Acceso, cambio de empresa, usuarios, equipos, permisos, avisos, auditoría y resto del modelo de datos.
+- Lectura de solicitudes, presupuestos, formularios y reglas. Su escritura llega en las fases 3 a 6.
 - Errores centralizados, Swagger, datos de ejemplo, filtros y paginación.
 
 **Hecho cuando:** cada recurso tiene pruebas de acceso permitido, denegado y desde otra empresa.
 
 ## Fase 3 · Solicitudes y formularios dinámicos
 
+- Pantallas de acceso e invitación, y conexión de la web con la API de la fase 2.
 - Formulario por pasos, campos definidos en el backend, borradores, adjuntos, filtros y cancelación.
 
 **Hecho cuando:** una compra y un gasto se crean, envían y consultan contra la API real.
@@ -124,10 +128,7 @@ Hay una propuesta para cada una. La columna «Antes de» indica cuándo hace fal
 | ID | Decisión | Propuesta | Si se cambia después | Antes de |
 | --- | --- | --- | --- | --- |
 | D-1 | ¿Presupuesto por equipo y periodo, o también por categoría? | Equipo y periodo | **Caro**: cambia imputación y restricciones | Fase 5 |
-| D-2 | ¿Cómo se crean las empresas? | Comando interno | Fácil | Fase 2 |
-| D-3 | ¿Una divisa por empresa? | Sí | **Caro** | Fase 2 |
 | D-4 | ¿Importes con impuestos incluidos? | Sí, sin desglose | Medio | Fase 3 |
-| D-5 | ¿Correos en la primera versión? | No; enlace copiado a mano | Fácil | Fase 2 |
 | D-7 | ¿Se puede aprobar sin presupuesto suficiente? | Solo finanzas, con comentario | Fácil | Fase 5 |
 | D-11 | ¿Dónde se aloja y dónde van los archivos? | Una instancia y disco persistente | Medio | Fase 3 |
 | D-12 | ¿Cuánto se conservan los datos personales? | Consultarlo con asesoría legal | Medio | Fase 8 |
@@ -138,6 +139,9 @@ Hay una propuesta para cada una. La columna «Antes de» indica cuándo hace fal
 
 | ID | Decisión | Fecha |
 | --- | --- | --- |
+| D-2 | Las empresas se crean con un comando interno, sin registro público | 26-12-2026 |
+| D-3 | Una sola divisa por empresa | 26-12-2026 |
+| D-5 | Sin correos en la primera versión: el enlace se copia a mano | 26-12-2026 |
 | D-6 | Lo pendiente no reserva presupuesto, como fija el plan maestro | 26-12-2026 |
 | D-8 | Se aprueban las [dependencias extra](ARCHITECTURE.md#dependencias-fuera-del-stack-indicado) | 26-12-2026 |
 | D-9 | Una persona puede pertenecer a varias empresas | 26-12-2026 |
@@ -160,6 +164,8 @@ Hay una propuesta para cada una. La columna «Antes de» indica cuándo hace fal
 | Empresa sin quien pueda aprobar | Medio | Aviso al configurar; el administrador puede intervenir |
 | Migraciones que eliminan SQL manual | Medio | Revisión y prueba que comprueba RLS en todas las tablas |
 | Jest en ESM depende de una opción experimental de Node | Bajo | Funciona hoy; si se rompe, proponer Vitest también en la API |
+| Tras un proxy, todas las peticiones parecen venir de la misma IP y comparten el límite de intentos | Alto | Configurar `trust proxy` según el alojamiento, en la fase 8 |
+| Prisma lanza en paralelo las consultas de un `include` sobre una conexión y `pg` avisa de que dejará de admitirlo en su versión 9 | Bajo | Hoy funciona: `pg` las pone en cola. No subir a `pg` 9 sin que Prisma lo corrija |
 | Prisma 7 deja de ser la versión principal | Medio | Acceso a datos concentrado en servicios; soporte hasta junio de 2028 |
 | Constructor de formularios crece sin límite | Medio | Tipos cerrados y una sola condición por campo |
 | La interfaz con datos ficticios se aleja de la API real | Medio | Fixtures con la forma de API_SPEC; se sustituyen por los tipos generados en cada fase |

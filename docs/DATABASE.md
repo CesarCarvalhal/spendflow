@@ -1,6 +1,6 @@
 # SpendFlow · Modelo de datos
 
-PostgreSQL con Prisma. Este documento define el modelo; `schema.prisma` será la fuente de verdad cuando exista.
+PostgreSQL con Prisma. La fuente de verdad son `schema.prisma` y las migraciones; este documento explica el modelo y sus porqués. Todas las tablas existen desde la fase 2, aunque algunas todavía solo se leen.
 
 ## Convenciones
 
@@ -92,8 +92,7 @@ Enlaces de un solo uso: `id`, `token_hash` (único), `tenant_id`, `user_id`, `pu
 | `email` | text | Copia del correo de la cuenta, para mostrarlo sin leer `users`. Único por empresa. No editable en la primera versión |
 | `role` | enum | `EMPLOYEE`, `MANAGER`, `ADMIN` |
 | `status` | enum | `INVITED`, `ACTIVE`, `DISABLED` |
-
-> La migración inicial de la fase 0 todavía tiene estos datos en `users`. Se cambia en la fase 2, antes de que existan datos reales.
+| `last_access_at` | timestamptz null | Último inicio de sesión en esta empresa. Decide en cuál se entra; null hasta aceptar la invitación |
 
 ### `user_permissions`
 `tenant_id`, `user_id`, `permission`, `granted_by_id`. PK `(tenant_id, user_id, permission)`. `CHECK permission IN ('finance.review', 'budgets.manage')`.
@@ -288,6 +287,7 @@ Alimenta tanto la auditoría general como el historial de cada solicitud: una so
 | `spendflow_app` | API y comandos | Lectura y escritura con RLS; sin `BYPASSRLS` |
 
 - Sobre `audit_events`, `budget_entries` y `request_comments`, la aplicación solo puede leer e insertar.
+- Tampoco puede borrar solicitudes, equipos, categorías ni formularios. De `form_versions` solo cambia `is_current`; de `notifications`, `read_at`; de `users`, la contraseña.
 - Política de cada tabla de empresa, para lectura y escritura:
 
 ```sql
@@ -300,7 +300,7 @@ La aplicación no tiene permiso para modificar `tenants.is_demo`.
 
 Sin contexto no se devuelve ninguna fila. El alta de una empresa fija antes su nuevo identificador como contexto.
 
-- El borrado de demos usa una función `SECURITY DEFINER`, con `search_path` fijo, que comprueba `is_demo` antes de eliminar.
+- **Fase 7:** el borrado de demos usará una función `SECURITY DEFINER`, con `search_path` fijo, que comprueba `is_demo` antes de eliminar.
 
 ## Índices principales
 
@@ -316,14 +316,14 @@ Sin contexto no se devuelve ninguna fila. El alta de una empresa fija antes su n
 | `notifications` | `(tenant_id, user_id, created_at DESC)` | Bandeja de avisos |
 | `notifications` | `(tenant_id, user_id)` donde `read_at IS NULL` | Contador sin leer |
 | `budget_entries` | `(tenant_id, budget_id, created_at DESC)` | Movimientos |
-| `budget_entries` | `(tenant_id, budget_id, type)` con `amount_minor` incluido | Totales |
+| `budget_entries` | `(tenant_id, budget_id, type, amount_minor)` | Totales |
 | `budget_entries` | `(tenant_id, purchase_id)` | Comprometido restante |
 | `audit_events` | `(tenant_id, created_at DESC)` | Auditoría |
 | `audit_events` | `(tenant_id, entity_type, entity_id, created_at)` | Historial |
 
 ## SQL fuera de Prisma
 
-RLS, privilegios, restricciones `CHECK` y de exclusión, índices parciales y la función de borrado se escriben a mano en las migraciones. Prisma los ignora al comparar el esquema, pero hay que revisar cada migración generada. Un test falla si una tabla nueva no tiene RLS.
+RLS, privilegios, restricciones `CHECK` y de exclusión, índices parciales y, en la fase 7, la función de borrado se escriben a mano en las migraciones. Prisma los ignora al comparar el esquema, pero hay que revisar cada migración generada. Un test falla si una tabla nueva no tiene RLS.
 
 ## Borrado y conservación
 

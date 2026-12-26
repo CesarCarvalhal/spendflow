@@ -48,7 +48,9 @@ test('stays alive but not ready without a database', async () => {
 });
 
 test('the contract describes the API but not the health checks', () => {
-  expect(Object.keys(createOpenApiDocument(app).paths)).toEqual(['/api/v1/config']);
+  const paths = Object.keys(createOpenApiDocument(app).paths);
+  expect(paths).toContain('/api/v1/auth/login');
+  expect(paths.filter((path) => !path.startsWith('/api/v1/'))).toEqual([]);
 });
 
 test('roles match between the database and the shared package', () => {

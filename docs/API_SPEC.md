@@ -1,6 +1,8 @@
 # SpendFlow · API REST
 
-Diseño de partida. Una vez implementada, el contrato de referencia será el OpenAPI generado por Swagger.
+El contrato de referencia es el OpenAPI generado (`apps/api/openapi.json`, visible en Swagger). Este documento explica las reglas y describe también lo que aún no existe.
+
+**Implementado (fase 2):** autenticación, usuarios, equipos, categorías, empresa, avisos y auditoría completos; lectura de formularios, reglas, solicitudes y presupuestos. Lo que falta indica su fase con **[F3]** a **[F7]**.
 
 ## Convenciones
 
@@ -11,7 +13,9 @@ Diseño de partida. Una vez implementada, el contrato de referencia será el Ope
 - Las transiciones son `POST` a una acción, no un `PATCH` de `status`.
 - Listados: `?page=1&pageSize=25` (máximo 100) → `{ "items": [], "page": 1, "pageSize": 25, "total": 0 }`.
 - Orden: `?sort=-createdAt`, solo por campos permitidos.
-- Los campos desconocidos se rechazan.
+- Los campos desconocidos se rechazan. En un `PATCH`, omitir un campo lo deja igual; enviarlo a `null` es un error si no lo admite.
+- Las acciones de sesión y de avisos responden `204` sin cuerpo; el resto, el recurso resultante.
+- Toda respuesta lleva `X-Request-Id`, generado por el servidor.
 
 ## Errores
 
@@ -29,7 +33,7 @@ Diseño de partida. Una vez implementada, el contrato de referencia será el Ope
 }
 ```
 
-En validación, `errors` contiene `{ "path": "customValues.f_8kd2", "code": "required" }`. El frontend traduce por `code`; no muestra `detail`.
+En validación, `errors` contiene elementos como `{ "path": "email", "code": "isEmail" }`, donde `code` es la regla incumplida. El frontend traduce por `code`; no muestra `detail`.
 
 | HTTP | `code` | Cuándo |
 | --- | --- | --- |
@@ -50,7 +54,7 @@ En validación, `errors` contiene `{ "path": "customValues.f_8kd2", "code": "req
 | 409 | `PURCHASE_NOT_AVAILABLE` | La compra vinculada no admite gastos |
 | 409 | `PURCHASE_HAS_PENDING_EXPENSES` | No se puede cerrar aún |
 | 409 | `PURCHASE_HAS_EXPENSES` | No se puede cancelar: tiene gastos |
-| 409 | `ACCOUNT_SHARED` | La persona está activa en otra empresa; no se genera su enlace de contraseña |
+| 409 | `ACCOUNT_SHARED` | La persona también pertenece a otra empresa, aunque esté desactivada en ella; no se genera su enlace de contraseña |
 | 409 | `LAST_ADMIN` | Dejaría la empresa sin administrador |
 | 409 | `DUPLICATE_VALUE` | Nombre o correo ya usado |
 | 410 | `TOKEN_EXPIRED` | Enlace caducado o usado |
@@ -75,6 +79,8 @@ En validación, `errors` contiene `{ "path": "customValues.f_8kd2", "code": "req
 
 El token va en el fragmento del enlace (`/invite#…`), que el navegador no envía al servidor, y la SPA lo manda en el cuerpo. Así no queda en ningún log.
 
+`verify` devuelve `hasPassword` para que la web sepa si debe pedir la contraseña actual o una nueva. Quien tiene el enlace puede saber así si ese correo ya tenía cuenta: también el administrador que lo generó, si lo abre.
+
 ## Usuarios y equipos
 
 Requieren `org.manage`, salvo donde se indica. `/users` se refiere siempre a la pertenencia a la empresa activa.
@@ -88,10 +94,9 @@ Requieren `org.manage`, salvo donde se indica. `/users` se refiere siempre a la 
 | `PUT /users/:id/permissions` | Sustituye los permisos asignados |
 | `POST /users/:id/credential-link` | Nuevo enlace de invitación o contraseña |
 | `POST /users/:id/disable` · `/enable` | Desactiva o reactiva |
-| `GET /teams` | Con sesión: los propios. Con `org.manage`, `finance.review` o `budgets.manage`: todos |
+| `GET /teams` · `GET /teams/:id` | Con sesión: los propios. Con `org.manage`, `finance.review` o `budgets.manage`: todos. Incluye sus miembros; `includeArchived` solo para administración |
 | `POST /teams` · `PATCH /teams/:id` | Crea o renombra |
 | `POST /teams/:id/archive` · `/unarchive` | Archiva o recupera |
-| `GET /teams/:id/members` | Miembros |
 | `PUT /teams/:id/members/:userId` | Añade o cambia `isManager` |
 | `DELETE /teams/:id/members/:userId` | Quita del equipo |
 
@@ -106,35 +111,35 @@ Escritura con `settings.manage`.
 | `POST /categories/:id/archive` · `/unarchive` | `settings.manage` | |
 | `GET /forms/resolve` | Sesión | `?type=&categoryId=`: formulario y versión que corresponden |
 | `GET /forms` | `settings.manage` | Lista; filtro `type` |
-| `POST /forms` | `settings.manage` | Crea; con `copyFromId`, duplica |
-| `PATCH /forms/:id` | `settings.manage` | Nombre, `isActive` y `categoryIds` |
+| `POST /forms` **[F6]** | `settings.manage` | Crea; con `copyFromId`, duplica |
+| `PATCH /forms/:id` **[F6]** | `settings.manage` | Nombre, `isActive` y `categoryIds` |
 | `GET /forms/:id/versions` | `settings.manage` | Historial |
-| `POST /forms/:id/versions` | `settings.manage` | Publica; envía `baseVersion` para detectar cambios ajenos |
+| `POST /forms/:id/versions` **[F6]** | `settings.manage` | Publica; envía `baseVersion` para detectar cambios ajenos |
 | `GET /approval-rules` | `settings.manage` | Con sus pasos |
-| `POST /approval-rules` | `settings.manage` | |
-| `PUT /approval-rules/:id` | `settings.manage` | Sustituye condiciones y pasos |
-| `DELETE /approval-rules/:id` | `settings.manage` | Salvo la regla por defecto |
-| `PUT /approval-rules/order` | `settings.manage` | Lista completa de identificadores |
+| `POST /approval-rules` **[F6]** | `settings.manage` | |
+| `PUT /approval-rules/:id` **[F6]** | `settings.manage` | Sustituye condiciones y pasos |
+| `DELETE /approval-rules/:id` **[F6]** | `settings.manage` | Salvo la regla por defecto |
+| `PUT /approval-rules/order` **[F6]** | `settings.manage` | Lista completa de identificadores |
 | `GET /organization` · `PATCH /organization` | `settings.manage` | Nombre y `budgetAlertThresholds` |
 
 ## Solicitudes
 
 | Método y ruta | Acceso | Descripción |
 | --- | --- | --- |
-| `GET /requests` | Según alcance | Filtros `type`, `status`, `teamId`, `categoryId`, `requesterId`, `from`, `to`, `search` |
-| `POST /requests` | `requests.create` | Crea un borrador |
+| `GET /requests` | Según alcance | Filtros `type`, `status`, `teamId`, `categoryId`, `requesterId`, `mine`, `from`, `to` (fecha del gasto), `search` y `sort` |
+| `POST /requests` **[F3]** | `requests.create` | Crea un borrador |
 | `GET /requests/:id` | Según alcance | Detalle |
-| `PATCH /requests/:id` | Solicitante | Edita |
-| `POST /requests/:id/submit` | Solicitante | Envía o reenvía |
-| `POST /requests/:id/cancel` | Solicitante; `finance.review` en compras aprobadas | Cancela. `comment` obligatorio si estaba aprobada |
-| `POST /requests/:id/decisions` | Quien pueda decidir | Aprueba, rechaza o devuelve |
-| `POST /requests/:id/close` | `finance.review` | Cierra una compra ejecutada |
-| `GET /requests/:id/history` | Según alcance | Eventos y comentarios en orden |
-| `POST /requests/:id/comments` | Según alcance | Añade un comentario |
-| `POST /requests/:id/attachments` | Solicitante | `multipart/form-data`: un archivo y `fieldKey` opcional |
-| `GET /requests/:id/attachments/:attachmentId` | Según alcance | Descarga |
-| `DELETE /requests/:id/attachments/:attachmentId` | Solicitante | Quita |
-| `GET /approvals` | `requests.decide` o `finance.review` | Lo que **yo** puedo decidir ahora |
+| `PATCH /requests/:id` **[F3]** | Solicitante | Edita |
+| `POST /requests/:id/submit` **[F3]** | Solicitante | Envía o reenvía |
+| `POST /requests/:id/cancel` **[F3]** | Solicitante; `finance.review` en compras aprobadas | Cancela. `comment` obligatorio si estaba aprobada |
+| `POST /requests/:id/decisions` **[F4]** | Quien pueda decidir | Aprueba, rechaza o devuelve |
+| `POST /requests/:id/close` **[F5]** | `finance.review` | Cierra una compra ejecutada |
+| `GET /requests/:id/history` **[F4]** | Según alcance | Eventos y comentarios en orden |
+| `POST /requests/:id/comments` **[F4]** | Según alcance | Añade un comentario |
+| `POST /requests/:id/attachments` **[F3]** | Solicitante | `multipart/form-data`: un archivo y `fieldKey` opcional |
+| `GET /requests/:id/attachments/:attachmentId` **[F3]** | Según alcance | Descarga |
+| `DELETE /requests/:id/attachments/:attachmentId` **[F3]** | Solicitante | Quita |
+| `GET /approvals` **[F4]** | `requests.decide` o `finance.review` | Lo que **yo** puedo decidir ahora |
 
 `PATCH`, `submit`, `cancel`, `decisions` y `close` incluyen la `version` que vio el usuario.
 
@@ -185,6 +190,8 @@ En un borrador solo son obligatorios `type`, `categoryId`, `teamId` y `title`. E
 }
 ```
 
+`budget` y `allowedActions` llegan en la fase 4. `purchase` es `null` también cuando quien consulta no puede ver esa compra.
+
 `budget.status`: `SUFFICIENT`, `INSUFFICIENT` o `MISSING`. `budget` es `null` si quien consulta no puede ver ese presupuesto.
 
 ### Decidir
@@ -206,14 +213,14 @@ En un borrador solo son obligatorios `type`, `categoryId`, `teamId` y `title`. E
 | Método y ruta | Acceso | Descripción |
 | --- | --- | --- |
 | `GET /budgets` | Según alcance | Filtros `teamId`, `on` (fecha) |
-| `POST /budgets` | `budgets.manage` | |
-| `GET /budgets/:id` | Según alcance | Totales y pendiente |
-| `PATCH /budgets/:id` | `budgets.manage` | |
-| `DELETE /budgets/:id` | `budgets.manage` | Solo sin movimientos |
-| `GET /budgets/:id/entries` | Responsable, finanzas, administrador | Histórico de movimientos |
-| `GET /budgets/:id/breakdown` | Responsable, finanzas, administrador | Consumo por mes y por categoría |
-| `GET /budgets/:id/commitments` | Responsable, finanzas, administrador | Compras con importe comprometido |
-| `GET /budgets/overview` | `finance.review`, `budgets.manage` o `ADMIN` | Totales de la empresa en una fecha (`?on=`) |
+| `POST /budgets` **[F5]** | `budgets.manage` | |
+| `GET /budgets/:id` | Según alcance | Totales |
+| `PATCH /budgets/:id` **[F5]** | `budgets.manage` | |
+| `DELETE /budgets/:id` **[F5]** | `budgets.manage` | Solo sin movimientos |
+| `GET /budgets/:id/entries` **[F5]** | Responsable, finanzas, administrador | Histórico de movimientos |
+| `GET /budgets/:id/breakdown` **[F5]** | Responsable, finanzas, administrador | Consumo por mes y por categoría |
+| `GET /budgets/:id/commitments` **[F5]** | Responsable, finanzas, administrador | Compras con importe comprometido |
+| `GET /budgets/overview` **[F5]** | `finance.review`, `budgets.manage` o `ADMIN` | Totales de la empresa en una fecha (`?on=`) |
 
 ```json
 {
@@ -232,7 +239,7 @@ En un borrador solo son obligatorios `type`, `categoryId`, `teamId` y `title`. E
 }
 ```
 
-Todos los totales se calculan desde los movimientos.
+Todos los totales se calculan desde los movimientos. `pendingMinor` y `reachedThreshold` llegan en la fase 5.
 
 ## Avisos
 
@@ -253,7 +260,7 @@ La web consulta el contador cada minuto mientras la pestaña está visible. No h
 
 ## Demo
 
-Solo existen con `DEMO_MODE` activo.
+**[F7]** Solo existen con `DEMO_MODE` activo.
 
 | Método y ruta | Acceso | Descripción |
 | --- | --- | --- |

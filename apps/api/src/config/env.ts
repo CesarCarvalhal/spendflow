@@ -1,7 +1,10 @@
 import { plainToInstance, Transform } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsUrl, Max, Min, validateSync } from 'class-validator';
 
-const DEV_DATABASE_URL = 'postgresql://spendflow_app:app@localhost:5432/spendflow';
+const DEV_DEFAULTS = {
+  DATABASE_URL: 'postgresql://spendflow_app:app@localhost:5432/spendflow',
+  APP_URL: 'http://localhost:5175',
+};
 
 export class Env {
   @IsIn(['development', 'test', 'production'])
@@ -16,6 +19,10 @@ export class Env {
   @IsUrl({ protocols: ['postgresql', 'postgres'], require_tld: false })
   DATABASE_URL!: string;
 
+  /** Where people open the web: used for links and to reject requests from other sites. */
+  @IsUrl({ protocols: ['https', 'http'], require_protocol: true, require_tld: false })
+  APP_URL!: string;
+
   @Transform(({ value }: { value: unknown }) =>
     value === 'true' ? true : value === 'false' ? false : value,
   )
@@ -25,8 +32,11 @@ export class Env {
 
 export function loadEnv(source: NodeJS.ProcessEnv): Env {
   const env = plainToInstance(Env, { ...source }, { exposeDefaultValues: true });
-  // The local default must never hide a missing variable in production.
-  if (env.NODE_ENV !== 'production') env.DATABASE_URL ??= DEV_DATABASE_URL;
+  // The local defaults must never hide a missing variable in production.
+  if (env.NODE_ENV !== 'production') {
+    env.DATABASE_URL ??= DEV_DEFAULTS.DATABASE_URL;
+    env.APP_URL ??= DEV_DEFAULTS.APP_URL;
+  }
 
   const errors = validateSync(env);
   if (errors.length > 0) {

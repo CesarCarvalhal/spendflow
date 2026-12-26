@@ -2,7 +2,7 @@
 
 SaaS multiempresa de compras, gastos, aprobaciones y presupuestos. Monorepo pnpm: `apps/api` (NestJS, Prisma, PostgreSQL), `apps/web` (React, Vite) y `packages/shared`.
 
-**Estado: fases 0 y 1 implementadas.** La web usa datos ficticios (`apps/web/src/mocks`) hasta que cada fase conecte su parte con la API. No empieces una fase de [ROADMAP](docs/ROADMAP.md) sin que el usuario lo pida.
+**Estado: fases 0, 1 y 2 implementadas.** La web usa datos ficticios (`apps/web/src/mocks`); se conecta con la API a partir de la fase 3. No empieces una fase de [ROADMAP](docs/ROADMAP.md) sin que el usuario lo pida.
 
 ## Qué leer
 
@@ -81,11 +81,12 @@ Pasa lint, tipos y pruebas de lo afectado y comunica el resultado real.
 | Comando | Qué hace |
 | --- | --- |
 | `pnpm db:up` | Levanta PostgreSQL; las pruebas de la API lo necesitan |
+| `pnpm db:seed` | Empresas y usuarios de ejemplo en la base de datos local |
 | `pnpm generate` | Cliente Prisma, `openapi.json` y tipos de la web. Tras cambiar el esquema, un DTO o una ruta |
 | `pnpm format:check` · `lint` · `typecheck` · `test` · `build` | Comprobaciones, las mismas que CI |
 | `pnpm --filter @spendflow/api test <patrón>` | Un solo archivo de pruebas |
 
-En la API los imports relativos llevan extensión `.js` (ESM).
+En la API los imports relativos llevan extensión `.js` (ESM). `build`, `generate`, `db:seed` y `org:create` vacían `dist`: detén antes `pnpm dev`.
 
 ## Git
 

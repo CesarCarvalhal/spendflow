@@ -1,0 +1,39 @@
+/** Stable codes that clients translate. Listed in docs/API_SPEC.md. */
+const STATUS_BY_CODE = {
+  VALIDATION_ERROR: 400,
+  UNAUTHENTICATED: 401,
+  INVALID_CREDENTIALS: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  INVALID_TRANSITION: 409,
+  ACCOUNT_SHARED: 409,
+  LAST_ADMIN: 409,
+  DUPLICATE_VALUE: 409,
+  TOKEN_EXPIRED: 410,
+  RATE_LIMITED: 429,
+  INTERNAL_ERROR: 500,
+} as const;
+
+export type ErrorCode = keyof typeof STATUS_BY_CODE;
+export const ERROR_CODES = Object.keys(STATUS_BY_CODE) as ErrorCode[];
+
+export interface FieldError {
+  path: string;
+  code: string;
+}
+
+/** An expected failure. Anything else reaches the client as INTERNAL_ERROR. */
+export class AppError extends Error {
+  readonly status: number;
+
+  constructor(
+    readonly code: ErrorCode,
+    message: string = code,
+    readonly errors: FieldError[] = [],
+  ) {
+    super(message);
+    this.status = STATUS_BY_CODE[code];
+  }
+}
+
+export const notFound = () => new AppError('NOT_FOUND', 'The resource does not exist.');

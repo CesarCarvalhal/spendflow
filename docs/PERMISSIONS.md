@@ -98,14 +98,14 @@ Consecuencia: una empresa necesita al menos dos personas capaces de decidir. Con
 - Nadie cambia su propio rol ni sus propios permisos.
 - Las personas se desactivan **en la empresa**, no se borran: el historial las necesita. No afecta a sus otras empresas.
 - Desactivar, cambiar el rol o cambiar permisos cierra las sesiones de esa persona en esa empresa.
-- Un administrador solo puede generar un enlace de contraseña si la persona no está activa en otra empresa. Si no, podría entrar en la otra con su cuenta.
+- Un administrador solo puede generar un enlace de contraseña si la persona no pertenece a otra empresa. Si no, podría entrar en la otra con su cuenta. Cuenta también si está desactivada en la otra, que podría reactivarla; no cuenta una invitación sin aceptar.
 - Todos estos cambios quedan en la auditoría.
 
 ## Aplicación en código
 
 - La API **deniega por defecto**: una ruta sin permiso declarado ni marca `@Public()` o `@Authenticated()` hace fallar una prueba.
 - `@RequirePermission(...)` comprueba el permiso. El alcance se aplica en la consulta, no filtrando después.
-- Las reglas de alcance de solicitudes viven en un único sitio (`RequestAccessPolicy`), que usan listado, detalle, adjuntos e historial.
+- Las reglas de alcance de solicitudes viven en un único sitio (`visibleRequests`), que usan listado, detalle, adjuntos e historial.
 - La API devuelve `allowedActions` en el detalle de cada solicitud. El frontend muestra botones a partir de ahí y **no** vuelve a calcular permisos.
 - Recurso fuera de alcance o de otra empresa: `404`. Recurso visible pero acción no permitida: `403`. Estado incompatible: `409`.
 

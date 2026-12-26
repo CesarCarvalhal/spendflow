@@ -71,7 +71,7 @@ spendflow/
 │  │  │  │  ├─ notifications/
 │  │  │  │  ├─ audit/
 │  │  │  │  └─ demo/
-│  │  │  ├─ cli/               # alta de empresas
+│  │  │  ├─ cli/               # alta de empresas y datos de ejemplo
 │  │  │  └─ main.ts
 │  │  └─ test/                 # integración con PostgreSQL real
 │  └─ web/
@@ -157,7 +157,7 @@ Las pocas tablas globales están en [DATABASE.md](DATABASE.md#tablas-globales).
 - Cada persona tiene **una cuenta y una pertenencia por empresa**. La sesión apunta a una sola empresa activa. Cambiar de empresa comprueba la pertenencia, renueva el token y vacía la caché de la web. **[D-9]**
 - La cuenta es compartida entre empresas, así que un administrador no puede tocarla libremente:
   - Invitar a quien ya tiene cuenta no permite cambiar su contraseña; debe aceptar con la que ya usa.
-  - Solo se generan enlaces de contraseña para quien no está activo en otra empresa.
+  - Solo se generan enlaces de contraseña para quien no pertenece a otra empresa.
   - Al activarse en una segunda empresa se anulan los enlaces pendientes de la primera.
 - **Límite conocido:** sin correos no se comprueba que una dirección pertenezca a quien la usa. Un administrador podría invitar un correo ajeno y crear él la cuenta. Es asumible mientras las empresas se crean a mano y son de confianza; antes de abrir el registro hace falta verificar el correo.
 
@@ -241,6 +241,8 @@ Cada visitante obtiene una empresa ficticia nueva con datos de ejemplo. Entre vi
 | Integración API | Jest + PostgreSQL real | Permisos, aislamiento, transacciones, concurrencia |
 | Web y `shared` | Vitest | Formularios, campos personalizados, componentes con lógica |
 | Extremo a extremo | Playwright | Compra, gasto, devolución, exceso, demo |
+
+Las pruebas de la API arrancan la aplicación completa y le hacen peticiones HTTP. Una de ellas recorre todas las rutas y falla si alguna no declara quién puede usarla.
 
 La base de datos no se simula: RLS, bloqueos y restricciones son justo lo que hay que probar.
 
