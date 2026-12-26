@@ -7,7 +7,13 @@ import { RequestRows } from '@/components/shared/request-list';
 import { StatCard } from '@/components/shared/stat-card';
 import { EmptyState, LoadingRows, QueryState } from '@/components/shared/states';
 import { Button } from '@/components/ui/button';
-import { useBudgets, useRequests, useSession } from '@/lib/api/hooks';
+import {
+  useBudgets,
+  useCanDecide,
+  usePendingApprovals,
+  useRequests,
+  useSession,
+} from '@/lib/api/hooks';
 import type { Budget, RequestStatus } from '@/lib/api/types';
 import { formatWholeMoney } from '@/lib/format';
 
@@ -82,11 +88,11 @@ function RecentRequests({ mine }: { mine: boolean }) {
 }
 
 function PendingRequests() {
-  const requests = useRequests({ status: 'PENDING_APPROVAL', sort: 'createdAt', pageSize: 5 });
+  const requests = usePendingApprovals({ pageSize: 5 });
   return (
     <Panel
-      title="En aprobación"
-      action={<PanelLink to="/requests?status=PENDING_APPROVAL">Ver todas</PanelLink>}
+      title="Pendientes de mí"
+      action={<PanelLink to="/requests/pending">Ver todas</PanelLink>}
       flush
     >
       <QueryState query={requests}>
@@ -95,7 +101,7 @@ function PendingRequests() {
             <EmptyState
               icon={CircleCheck}
               title="Todo al día"
-              description="No hay solicitudes esperando una decisión."
+              description="No hay solicitudes esperando tu decisión."
             />
           ) : (
             <RequestRows requests={items} />
@@ -143,10 +149,10 @@ function ApproverStats() {
   return (
     <>
       <StatCard
-        label="En aprobación"
-        value={useRequestCount('PENDING_APPROVAL', false)}
-        hint="Todas las que puedes consultar"
-        to="/requests?status=PENDING_APPROVAL"
+        label="Pendientes de mí"
+        value={usePendingApprovals({ pageSize: 1 }).data?.total ?? '…'}
+        hint="Esperan tu decisión"
+        to="/requests/pending"
       />
       <StatCard
         label="Devueltas"
@@ -171,14 +177,13 @@ function ApproverStats() {
 }
 
 export function OverviewPage() {
-  const { user, role, permissions, organization } = useSession();
-  const canDecide =
-    permissions.includes('requests.decide') || permissions.includes('finance.review');
+  const { user, role, organization } = useSession();
+  const canDecide = useCanDecide();
   const description =
     role === 'ADMIN'
       ? `Así van las compras y gastos de ${organization.name}.`
       : canDecide
-        ? 'Lo que está en aprobación y el presupuesto que tienes a mano.'
+        ? 'Lo que espera tu decisión y el presupuesto que tienes a mano.'
         : 'El estado de tus solicitudes y el presupuesto de tu equipo.';
   return (
     <>

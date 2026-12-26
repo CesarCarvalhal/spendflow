@@ -13,6 +13,10 @@ export type RequestInput = Schemas['CreateRequestDto'];
 export type RequestFilters = NonNullable<
   operations['RequestsController_list']['parameters']['query']
 >;
+export type ApprovalFilters = NonNullable<
+  operations['ApprovalsController_list']['parameters']['query']
+>;
+export type Decision = Schemas['Decision'];
 export type StepType = Schemas['StepType'];
 export type StepStatus = Schemas['StepStatus'];
 export type ApprovalStep = Schemas['RequestStepDto'];

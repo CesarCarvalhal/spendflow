@@ -15,6 +15,7 @@ interface AuditEntry {
   /** Both sides of a request transition. Creating it has no earlier status. */
   fromStatus?: RequestStatus;
   toStatus?: RequestStatus;
+  commentId?: string;
   /** What changed. Never secrets, emails or comment texts. */
   data?: Prisma.InputJsonObject;
 }

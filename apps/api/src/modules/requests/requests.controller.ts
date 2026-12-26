@@ -28,11 +28,15 @@ import { AppError } from '../../common/errors.js';
 import { ApiPageResponse, type Page, PageQuery } from '../../common/pagination.js';
 import { Authenticated, RequirePermission } from '../auth/access.js';
 import { CurrentUser, type Principal } from '../auth/principal.js';
+import { ApprovalsService } from './approvals.service.js';
 import { AttachmentsService, type UploadedDocument } from './attachments.service.js';
 import { RequestWorkflowService } from './request-workflow.service.js';
 import {
+  CreateCommentDto,
   CreateRequestDto,
+  DecisionDto,
   RequestAttachmentDto,
+  RequestCommentDto,
   RequestDetailDto,
   RequestEventDto,
   RequestsQuery,
@@ -52,6 +56,7 @@ export class RequestsController {
   constructor(
     private readonly requests: RequestsService,
     private readonly workflow: RequestWorkflowService,
+    private readonly approvals: ApprovalsService,
     private readonly attachments: AttachmentsService,
   ) {}
 
@@ -117,6 +122,30 @@ export class RequestsController {
   ): Promise<RequestDetailDto> {
     await this.workflow.cancel(user, id, version);
     return this.requests.get(user, id);
+  }
+
+  @Post(':id/decisions')
+  @RequirePermission('requests.decide', 'finance.review')
+  @HttpCode(200)
+  @ApiOkResponse({ type: RequestDetailDto })
+  async decide(
+    @CurrentUser() user: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: DecisionDto,
+  ): Promise<RequestDetailDto> {
+    await this.approvals.decide(user, id, body);
+    return this.requests.get(user, id);
+  }
+
+  @Post(':id/comments')
+  @Authenticated()
+  @ApiCreatedResponse({ type: RequestCommentDto })
+  comment(
+    @CurrentUser() user: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() { body }: CreateCommentDto,
+  ): Promise<RequestCommentDto> {
+    return this.approvals.comment(user, id, body);
   }
 
   @Get(':id/history')

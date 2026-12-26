@@ -76,7 +76,9 @@ Se aplican a todos, **también al administrador**:
 1. Nadie decide sobre su propia solicitud.
 2. Nadie decide dos pasos de la misma ronda. Única excepción: quien decidió el paso de finanzas puede decidir el paso `FINANCE` que se añade por falta de presupuesto.
 
-Consecuencia: una empresa necesita al menos dos personas capaces de decidir. Con un único administrador, sus propias solicitudes solo avanzan si otra persona puede decidir cada paso. La interfaz debe avisarlo.
+Consecuencia: una empresa necesita al menos dos personas capaces de decidir. Con un único administrador, sus propias solicitudes solo avanzan si otra persona puede decidir cada paso. La interfaz debe avisarlo al configurar las reglas **[F6]**.
+
+Por la segunda norma, quien aprueba un paso y tiene a su nombre otro posterior ya no podrá decidir ese: le tocará a un administrador. El diálogo lo avisa antes de aprobar. Si no hay otro administrador, la solicitud se queda parada hasta que el solicitante la cancele.
 
 ## Matriz de acciones
 
@@ -105,7 +107,7 @@ Consecuencia: una empresa necesita al menos dos personas capaces de decidir. Con
 
 - La API **deniega por defecto**: una ruta sin permiso declarado ni marca `@Public()` o `@Authenticated()` hace fallar una prueba.
 - `@RequirePermission(...)` comprueba el permiso. El alcance se aplica en la consulta, no filtrando después.
-- Las reglas de alcance de solicitudes viven en un único sitio (`visibleRequests`), que usan listado, detalle, adjuntos e historial.
+- Las reglas de alcance de solicitudes viven en un único sitio (`visibleRequests`), que usan listado, detalle, adjuntos, comentarios e historial. Quién decide está en `whyCannotDecide`; la bandeja aplica lo mismo como consulta y las pruebas comparan ambas.
 - La API devuelve `allowedActions` en el detalle de cada solicitud. El frontend muestra botones a partir de ahí y **no** vuelve a calcular permisos.
 - Recurso fuera de alcance o de otra empresa: `404`. Recurso visible pero acción no permitida: `403`. Estado incompatible: `409`.
 

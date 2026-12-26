@@ -2022,6 +2022,106 @@
         ]
       }
     },
+    "/api/v1/requests/{id}/decisions": {
+      "post": {
+        "operationId": "RequestsController_decide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/v1/requests/{id}/comments": {
+      "post": {
+        "operationId": "RequestsController_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCommentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestCommentDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
     "/api/v1/requests/{id}/history": {
       "get": {
         "operationId": "RequestsController_history",
@@ -2235,6 +2335,73 @@
         "responses": {
           "204": {
             "description": ""
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/v1/approvals": {
+      "get": {
+        "operationId": "ApprovalsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "description": "With `all`, an admin also gets what they could decide as a substitute.",
+            "schema": {
+              "default": "mine",
+              "type": "string",
+              "enum": [
+                "mine",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestSummaryPageDto"
+                }
+              }
+            }
           },
           "default": {
             "description": "Any error",
@@ -4155,7 +4322,11 @@
         "enum": [
           "edit",
           "submit",
-          "cancel"
+          "cancel",
+          "approve",
+          "reject",
+          "return",
+          "comment"
         ]
       },
       "RequestDetailDto": {
@@ -4372,6 +4543,74 @@
         },
         "required": [
           "version"
+        ]
+      },
+      "Decision": {
+        "type": "string",
+        "enum": [
+          "APPROVE",
+          "REJECT",
+          "RETURN"
+        ]
+      },
+      "DecisionDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "description": "The one the person was looking at."
+          },
+          "stepId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The active step the person was looking at."
+          },
+          "decision": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              }
+            ]
+          },
+          "comment": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "Required to reject and to return."
+          }
+        },
+        "required": [
+          "version",
+          "stepId",
+          "decision"
+        ]
+      },
+      "CreateCommentDto": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "RequestCommentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "body": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "body"
         ]
       },
       "RequestEventDto": {
@@ -4648,6 +4887,8 @@
           "UNAUTHENTICATED",
           "INVALID_CREDENTIALS",
           "FORBIDDEN",
+          "SELF_APPROVAL_FORBIDDEN",
+          "DUPLICATE_APPROVER",
           "NOT_FOUND",
           "VERSION_CONFLICT",
           "INVALID_TRANSITION",

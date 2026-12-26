@@ -4,6 +4,7 @@ import {
   IsIn,
   IsInt,
   IsISO8601,
+  IsNotEmpty,
   IsObject,
   IsOptional,
   IsUUID,
@@ -177,6 +178,56 @@ export class UpdateRequestDto extends RequestFieldsDto {
   @CanBeMissing()
   @IsUUID()
   categoryId?: string;
+}
+
+export const DECISIONS = ['APPROVE', 'REJECT', 'RETURN'] as const;
+export type Decision = (typeof DECISIONS)[number];
+
+export class DecisionDto extends RequestVersionDto {
+  @ApiProperty({ format: 'uuid', description: 'The active step the person was looking at.' })
+  @IsUUID()
+  stepId!: string;
+
+  @ApiProperty({ enum: DECISIONS, enumName: 'Decision' })
+  @IsIn(DECISIONS)
+  decision!: Decision;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    maxLength: 2000,
+    description: 'Required to reject and to return.',
+  })
+  @IsOptional()
+  @IsText(2000)
+  comment?: string | null;
+}
+
+export class CreateCommentDto {
+  @ApiProperty({ maxLength: 2000 })
+  @IsText(2000)
+  @IsNotEmpty()
+  body!: string;
+}
+
+export class RequestCommentDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  body!: string;
+}
+
+export class ApprovalsQuery extends PageQuery {
+  @ApiPropertyOptional({
+    enum: ['mine', 'all'],
+    default: 'mine',
+    description: 'With `all`, an admin also gets what they could decide as a substitute.',
+  })
+  @CanBeMissing()
+  @IsIn(['mine', 'all'])
+  scope: 'mine' | 'all' = 'mine';
 }
 
 export class UploadAttachmentDto {

@@ -16,11 +16,13 @@ import { BudgetsService } from '../budgets/budgets.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { FormsService } from '../settings/forms.service.js';
 import type { FormVersionDto } from '../settings/settings.dto.js';
+import { findDeciders } from './deciders.js';
 import { pickRule } from './pick-rule.js';
 import {
   assertCan,
+  assertVersion,
   lockVisibleRequest,
-  type RequestAction,
+  saveRequest,
   visibleRequests,
 } from './request-access.js';
 import type { CreateRequestDto, UpdateRequestDto } from './requests.dto.js';
@@ -90,7 +92,7 @@ export class RequestWorkflowService {
         customValues: input.customValues,
       };
       const content = await this.toContent(tx, user, changed, request);
-      await this.save(tx, request, content);
+      await saveRequest(tx, request, content);
     });
   }
 
@@ -138,7 +140,7 @@ export class RequestWorkflowService {
           status: index === 0 ? 'ACTIVE' : 'WAITING',
         })),
       });
-      await this.save(tx, request, {
+      await saveRequest(tx, request, {
         customValues,
         round,
         status: 'PENDING_APPROVAL',
@@ -154,7 +156,7 @@ export class RequestWorkflowService {
       });
       const [first] = steps;
       if (first) {
-        await this.notifications.notify(tx, user, await this.findDeciders(tx, request, first), {
+        await this.notifications.notify(tx, user, await findDeciders(tx, request, first), {
           type: 'APPROVAL_REQUESTED',
           requestId: id,
           data: { title: request.title },
@@ -171,7 +173,7 @@ export class RequestWorkflowService {
         where: { tenantId, requestId: id, status: { in: ['ACTIVE', 'WAITING'] } },
         data: { status: 'SKIPPED' },
       });
-      await this.save(tx, request, { status: 'CANCELLED', resolvedAt: new Date() });
+      await saveRequest(tx, request, { status: 'CANCELLED', resolvedAt: new Date() });
       await this.audit.record(tx, user, {
         action: 'request.cancelled',
         entityType: 'request',
@@ -185,27 +187,14 @@ export class RequestWorkflowService {
   private async lockFor(
     tx: TenantTx,
     user: Principal,
-    action: RequestAction,
+    action: 'edit' | 'submit' | 'cancel',
     id: string,
     version: number,
   ): Promise<Request> {
     const request = await lockVisibleRequest(tx, user, id);
     assertCan(user, action, request);
-    if (request.version !== version) {
-      throw new AppError('VERSION_CONFLICT', 'The request changed in the meantime.');
-    }
+    assertVersion(request, version);
     return request;
-  }
-
-  private async save(
-    tx: TenantTx,
-    { tenantId, id }: Request,
-    data: Prisma.RequestUncheckedUpdateInput,
-  ): Promise<void> {
-    await tx.request.update({
-      where: { tenantId_id: { tenantId, id } },
-      data: { ...data, version: { increment: 1 } },
-    });
   }
 
   /** A draft can be incomplete, but everything it refers to must exist and be reachable. */
@@ -326,23 +315,6 @@ export class RequestWorkflowService {
     if (purchase?.status !== 'APPROVED') {
       throw new AppError('PURCHASE_NOT_AVAILABLE', 'The linked purchase does not admit expenses.');
     }
-  }
-
-  /** Without the admins who could only decide as a substitute. */
-  private async findDeciders(tx: TenantTx, request: Request, step: Step): Promise<string[]> {
-    const { tenantId, teamId } = request;
-    if (step.assigneeId) return [step.assigneeId];
-    const people = await tx.membership.findMany({
-      where: {
-        tenantId,
-        status: 'ACTIVE',
-        ...(step.type === 'TEAM_MANAGER'
-          ? { teams: { some: { teamId, isManager: true } } }
-          : { permissions: { some: { permission: 'finance.review' } } }),
-      },
-      select: { userId: true },
-    });
-    return people.map(({ userId }) => userId);
   }
 }
 

@@ -7,20 +7,14 @@ import { RequestTable } from '@/components/shared/request-list';
 import { EmptyState, LoadingRows, QueryState } from '@/components/shared/states';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { useCategories, useRequests, useSession } from '@/lib/api/hooks';
 import type { RequestStatus, RequestType } from '@/lib/api/types';
 import { STATUS_LABELS, TYPE_LABELS } from '@/lib/labels';
+import { FilterSelect } from './filter-select';
+import { RequestTabs } from './request-tabs';
 
 const PAGE_SIZE = 10;
 const MAX_SEARCH = 120;
-const ALL = 'ALL';
 const SEE_OTHERS = ['requests.decide', 'finance.review', 'org.manage'] as const;
 
 const COPY = {
@@ -43,36 +37,6 @@ const COPY = {
 
 const isKeyOf = <T extends object>(labels: T, value: string | null): value is keyof T & string =>
   value !== null && value in labels;
-
-function FilterSelect({
-  label,
-  allLabel,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  allLabel: string;
-  value: string | undefined;
-  options: Record<string, string>;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Select value={value ?? ALL} onValueChange={(next) => onChange(next === ALL ? '' : next)}>
-      <SelectTrigger aria-label={label} className="min-w-40 bg-card max-sm:flex-1">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent position="popper">
-        <SelectItem value={ALL}>{allLabel}</SelectItem>
-        {Object.entries(options).map(([option, text]) => (
-          <SelectItem key={option} value={option}>
-            {text}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
 
 /** The same list serves "Solicitudes", "Compras" and "Gastos". Filters live in the URL. */
 export function RequestsPage({ type: fixedType }: { type?: RequestType }) {
@@ -127,6 +91,7 @@ export function RequestsPage({ type: fixedType }: { type?: RequestType }) {
   return (
     <>
       <PageHeader title={title} description={description} actions={createButton} />
+      {!fixedType && <RequestTabs />}
       <div className="flex flex-wrap gap-2">
         <div className="relative w-full sm:w-72">
           <Search

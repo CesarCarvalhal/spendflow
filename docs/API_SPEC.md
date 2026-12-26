@@ -132,18 +132,18 @@ Escritura con `settings.manage`.
 | `PATCH /requests/:id` | Solicitante | Edita |
 | `POST /requests/:id/submit` | Solicitante | Envía o reenvía |
 | `POST /requests/:id/cancel` | Solicitante; `finance.review` en compras aprobadas **[F5]** | Cancela. `comment` obligatorio si estaba aprobada |
-| `POST /requests/:id/decisions` **[F4]** | Quien pueda decidir | Aprueba, rechaza o devuelve |
+| `POST /requests/:id/decisions` | Quien pueda decidir | Aprueba, rechaza o devuelve |
 | `POST /requests/:id/close` **[F5]** | `finance.review` | Cierra una compra ejecutada |
 | `GET /requests/:id/history` | Según alcance | Eventos en orden, con el comentario de cada decisión |
-| `POST /requests/:id/comments` **[F4]** | Según alcance | Añade un comentario |
+| `POST /requests/:id/comments` | Según alcance | `{ "body": "…" }`, hasta 2000 caracteres. No en borradores |
 | `POST /requests/:id/attachments` | Solicitante | `multipart/form-data`: un archivo y `fieldKey` opcional |
 | `GET /requests/:id/attachments/:attachmentId` | Según alcance | Descarga |
 | `DELETE /requests/:id/attachments/:attachmentId` | Solicitante | Quita |
-| `GET /approvals` **[F4]** | `requests.decide` o `finance.review` | Lo que **yo** puedo decidir ahora |
+| `GET /approvals` | `requests.decide` o `finance.review` | Lo que **yo** puedo decidir ahora |
 
 `PATCH`, `submit`, `cancel`, `decisions` y `close` incluyen la `version` que vio el usuario.
 
-`GET /approvals` excluye las solicitudes propias y aquellas en las que ya decidí en la ronda. Un administrador ve también las que podría decidir por otros, con `?scope=mine|all` (por defecto `mine`).
+`GET /approvals` excluye las solicitudes propias y aquellas en las que ya decidí en la ronda. Un administrador ve también las que podría decidir por otros, con `?scope=mine|all` (por defecto `mine`). A los demás, `all` no les añade nada. Van primero las que se enviaron antes.
 
 ### Crear
 
@@ -190,7 +190,7 @@ En un borrador solo son obligatorios `type`, `categoryId`, `teamId` y `title`. E
 }
 ```
 
-`allowedActions` contiene hoy `edit`, `submit` y `cancel`; `approve`, `reject`, `return` y `comment` llegan en la fase 4. `purchase` es `null` también cuando quien consulta no puede ver esa compra.
+`allowedActions` contiene `edit`, `submit`, `cancel`, `approve`, `reject`, `return` y `comment`, según quién consulta y el estado. `purchase` es `null` también cuando quien consulta no puede ver esa compra.
 
 `budget.status`: `SUFFICIENT`, `INSUFFICIENT` o `MISSING`. `budget` es `null` si quien consulta no puede ver ese presupuesto.
 
@@ -201,12 +201,15 @@ En un borrador solo son obligatorios `type`, `categoryId`, `teamId` y `title`. E
   "stepId": "…",
   "version": 3,
   "decision": "APPROVE",
-  "comment": null,
-  "overrideBudget": false
+  "comment": null
 }
 ```
 
-`decision`: `APPROVE`, `REJECT` o `RETURN`. `comment` es obligatorio en las dos últimas y con `overrideBudget`. `overrideBudget` se rechaza fuera de un paso `FINANCE`; el servidor calcula y guarda el importe autorizado.
+`decision`: `APPROVE`, `REJECT` o `RETURN`. `comment` es obligatorio en las dos últimas. `stepId` es el paso que la persona tenía delante: si ya no es el actual, `VERSION_CONFLICT`. Responde con el detalle.
+
+Comprobaciones, en este orden: visible (`404`), versión, estado, permiso sobre el paso (`FORBIDDEN`), solicitud propia (`SELF_APPROVAL_FORBIDDEN`) y doble decisión (`DUPLICATE_APPROVER`).
+
+**[F5]** `overrideBudget` autoriza un exceso y también exige comentario. Se rechaza fuera de un paso `FINANCE`; el servidor calcula y guarda el importe autorizado.
 
 ## Presupuestos
 

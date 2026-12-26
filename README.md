@@ -9,7 +9,7 @@ SaaS multiempresa para pedir compras, justificar gastos, aprobarlos por pasos y 
 
 **Stack:** React, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, NestJS, Prisma y PostgreSQL.
 
-**Estado:** en desarrollo. Hecho: acceso, empresas, equipos, permisos, avisos, auditoría y el recorrido de una solicitud desde el borrador hasta su envío, con campos configurables y adjuntos. Lo siguiente son las aprobaciones. El plan está en la [hoja de ruta](docs/ROADMAP.md).
+**Estado:** en desarrollo. Hecho: acceso, empresas, equipos, permisos, avisos, auditoría y el recorrido completo de una solicitud: borrador con campos configurables y adjuntos, envío, aprobación por pasos, devolución y comentarios. Lo siguiente es que aprobar mueva el presupuesto. El plan está en la [hoja de ruta](docs/ROADMAP.md).
 
 La documentación está en [docs](docs/PRODUCT_SPEC.md) y las reglas de desarrollo en [AGENTS.md](AGENTS.md).
 

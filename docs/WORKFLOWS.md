@@ -84,6 +84,8 @@ Todo en una transacción:
 
 ### Decidir
 
+El circuito de decisiones funciona desde la fase 4. Lo que toca al presupuesto en este diagrama (autorizar excesos, añadir el paso `FINANCE` a mitad y registrar movimientos) llega en la fase 5: **hoy aprobar no comprueba ni mueve presupuesto**.
+
 ```mermaid
 flowchart TD
     A[Decisión] --> B[Bloquear solicitud<br/>y comprobar versión, estado y permisos]
@@ -108,6 +110,9 @@ flowchart TD
 ```
 
 - Rechazar y devolver exigen comentario.
+- Quién puede decidir cada paso y la separación de funciones están en [PERMISSIONS.md](PERMISSIONS.md#quién-puede-decidir-un-paso).
+- Solo se decide el paso activo. Al aprobarlo se activa el siguiente; al aprobar el último, la solicitud queda `APPROVED`.
+- Cada decisión guarda persona, fecha y comentario, y deja un evento de auditoría con estado anterior y nuevo.
 - Al rechazar, devolver o cancelar, los pasos sin decidir quedan como `SKIPPED`.
 - Un responsable nunca se queda bloqueado por falta de presupuesto: su aprobación se guarda y la solicitud pasa a finanzas.
 - **Finanzas autoriza un importe concreto**, el que falta en ese momento, y vale para esa ronda. Si al terminar falta más, porque otra solicitud gastó antes, se añade un paso `FINANCE`.
@@ -206,7 +211,8 @@ Los movimientos nunca se editan ni se borran.
 
 ## Concurrencia
 
-- Cada solicitud tiene `version`. Las acciones envían la que vio el usuario; si cambió, `409 VERSION_CONFLICT`.
+- Cada solicitud tiene `version`. Las acciones envían la que vio el usuario; si cambió, `409 VERSION_CONFLICT`. Decidir envía además el paso que se veía.
+- De dos decisiones simultáneas solo cuenta la primera: la segunda espera al bloqueo y recibe el conflicto. La base de datos impide además dos pasos activos a la vez.
 - Los bloqueos siguen siempre el mismo orden para evitar interbloqueos: **solicitud → compra vinculada → presupuesto**.
 - Los movimientos, el cambio de estado, la auditoría y los avisos van en la misma transacción.
 - La base de datos impide dos movimientos del mismo tipo para la misma solicitud.
@@ -260,9 +266,9 @@ Son internos de la aplicación; no hay correos. Se crean en la misma transacció
 
 | Aviso | Destinatario |
 | --- | --- |
-| `APPROVAL_REQUESTED` | Quienes pueden decidir el paso que se activa, sin incluir administradores que solo podrían sustituir |
+| `APPROVAL_REQUESTED` | Quienes pueden decidir el paso que se activa, sin incluir administradores que solo podrían sustituir. Si no queda nadie más que pueda decidirlo, se avisa a los administradores |
 | `REQUEST_RETURNED`, `REQUEST_APPROVED`, `REQUEST_REJECTED` | Solicitante |
-| `REQUEST_COMMENTED` | Solicitante y quienes ya han intervenido |
+| `REQUEST_COMMENTED` | Solicitante y quienes ya han decidido o comentado |
 | `BUDGET_THRESHOLD_REACHED` | Responsables del equipo y `budgets.manage` |
 
 Un aviso no da acceso: si la persona ya no puede ver la solicitud, al abrirlo recibe `404`.

@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { BudgetsModule } from '../budgets/budgets.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
+import { ApprovalsController } from './approvals.controller.js';
+import { ApprovalsService } from './approvals.service.js';
 import { AttachmentsService } from './attachments.service.js';
 import { RequestWorkflowService } from './request-workflow.service.js';
 import { RequestsController } from './requests.controller.js';
@@ -10,7 +12,13 @@ import { StorageService } from './storage.service.js';
 
 @Module({
   imports: [BudgetsModule, NotificationsModule, SettingsModule],
-  controllers: [RequestsController],
-  providers: [RequestsService, RequestWorkflowService, AttachmentsService, StorageService],
+  controllers: [RequestsController, ApprovalsController],
+  providers: [
+    RequestsService,
+    RequestWorkflowService,
+    ApprovalsService,
+    AttachmentsService,
+    StorageService,
+  ],
 })
 export class RequestsModule {}

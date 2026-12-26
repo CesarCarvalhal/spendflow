@@ -7,7 +7,14 @@ import {
 } from '@tanstack/react-query';
 import { api, hasCode } from './client';
 import { SESSION_KEY } from './query-client';
-import type { RequestDetail, RequestFilters, RequestInput, Session } from './types';
+import type {
+  ApprovalFilters,
+  Decision,
+  RequestDetail,
+  RequestFilters,
+  RequestInput,
+  Session,
+} from './types';
 
 // The only place that asks the API for data.
 
@@ -37,6 +44,12 @@ export function useSession(): Session {
   const session = useOptionalSession();
   if (!session) throw new Error('This screen needs a session');
   return session;
+}
+
+/** Has an inbox. What they can do with each request comes in its `allowedActions`. */
+export function useCanDecide(): boolean {
+  const { permissions } = useSession();
+  return permissions.includes('requests.decide') || permissions.includes('finance.review');
 }
 
 /** Whoever was here before, nothing of theirs stays in memory. */
@@ -92,6 +105,13 @@ export const useRequests = (query: RequestFilters, enabled = true) =>
     queryFn: ({ signal }) => api('get', '/api/v1/requests', { query }, signal),
   });
 
+export const usePendingApprovals = (query: ApprovalFilters, enabled = true) =>
+  useQuery({
+    enabled,
+    queryKey: ['requests', 'approvals', query],
+    queryFn: ({ signal }) => api('get', '/api/v1/approvals', { query }, signal),
+  });
+
 export const useRequest = (id: string) =>
   useQuery({
     queryKey: detailKey(id),
@@ -106,10 +126,14 @@ export const useRequestHistory = (id: string) =>
   });
 
 /** A change can move lists, history, budgets, notifications and the audit log. */
-function useRequestMutation<T>(mutate: (input: T) => Promise<RequestDetail>) {
+function useRequestMutation<T>(
+  mutate: (input: T) => Promise<RequestDetail>,
+  onError?: () => Promise<void>,
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: mutate,
+    onError,
     onSuccess: (request) => {
       client.setQueryData(detailKey(request.id), request);
       const unaffected = [SESSION_KEY[0], 'categories', 'teams'];
@@ -147,6 +171,39 @@ export const useCancelRequest = () =>
   useRequestMutation(({ id, version }: RequestDetail) =>
     api('post', '/api/v1/requests/{id}/cancel', { path: { id }, body: { version } }),
   );
+
+export function useDecideRequest() {
+  const client = useQueryClient();
+  return useRequestMutation(
+    ({
+      request: { id, version, currentStep },
+      decision,
+      comment,
+    }: {
+      request: RequestDetail;
+      decision: Decision;
+      comment: string | null;
+    }) =>
+      api('post', '/api/v1/requests/{id}/decisions', {
+        path: { id },
+        body: { version, stepId: currentStep?.id ?? '', decision, comment },
+      }),
+    // Most likely somebody else decided first: show it.
+    () => client.invalidateQueries({ queryKey: ['requests'] }),
+  );
+}
+export function useAddComment(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) =>
+      api('post', '/api/v1/requests/{id}/comments', { path: { id }, body: { body } }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ['requests', 'history', id] }),
+        client.invalidateQueries({ queryKey: ['audit'] }),
+      ]),
+  });
+}
 
 // --- Attachments ---
 

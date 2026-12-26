@@ -532,6 +532,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/requests/{id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RequestsController_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RequestsController_comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/requests/{id}/history": {
         parameters: {
             query?: never;
@@ -575,6 +607,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["RequestsController_removeAttachment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ApprovalsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1088,7 +1136,7 @@ export interface components {
             status: components["schemas"]["BudgetStatus"];
         };
         /** @enum {string} */
-        RequestAction: "edit" | "submit" | "cancel";
+        RequestAction: "edit" | "submit" | "cancel" | "approve" | "reject" | "return" | "comment";
         RequestDetailDto: {
             /** Format: uuid */
             id: string;
@@ -1155,6 +1203,28 @@ export interface components {
         RequestVersionDto: {
             /** @description The one the person was looking at. */
             version: number;
+        };
+        /** @enum {string} */
+        Decision: "APPROVE" | "REJECT" | "RETURN";
+        DecisionDto: {
+            /** @description The one the person was looking at. */
+            version: number;
+            /**
+             * Format: uuid
+             * @description The active step the person was looking at.
+             */
+            stepId: string;
+            decision: components["schemas"]["Decision"];
+            /** @description Required to reject and to return. */
+            comment?: string | null;
+        };
+        CreateCommentDto: {
+            body: string;
+        };
+        RequestCommentDto: {
+            /** Format: uuid */
+            id: string;
+            body: string;
         };
         RequestEventDto: {
             /** Format: uuid */
@@ -1231,7 +1301,7 @@ export interface components {
             count: number;
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_ERROR" | "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "FORBIDDEN" | "NOT_FOUND" | "VERSION_CONFLICT" | "INVALID_TRANSITION" | "FORM_OUTDATED" | "PURCHASE_NOT_AVAILABLE" | "ACCOUNT_SHARED" | "LAST_ADMIN" | "DUPLICATE_VALUE" | "TOKEN_EXPIRED" | "FILE_TOO_LARGE" | "UNSUPPORTED_FILE_TYPE" | "RATE_LIMITED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_ERROR" | "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "FORBIDDEN" | "SELF_APPROVAL_FORBIDDEN" | "DUPLICATE_APPROVER" | "NOT_FOUND" | "VERSION_CONFLICT" | "INVALID_TRANSITION" | "FORM_OUTDATED" | "PURCHASE_NOT_AVAILABLE" | "ACCOUNT_SHARED" | "LAST_ADMIN" | "DUPLICATE_VALUE" | "TOKEN_EXPIRED" | "FILE_TOO_LARGE" | "UNSUPPORTED_FILE_TYPE" | "RATE_LIMITED" | "INTERNAL_ERROR";
         FieldErrorDto: {
             /** @example email */
             path: string;
@@ -2597,6 +2667,74 @@ export interface operations {
             };
         };
     };
+    RequestsController_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDetailDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    RequestsController_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCommentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestCommentDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
     RequestsController_history: {
         parameters: {
             query?: {
@@ -2720,6 +2858,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    ApprovalsController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                /** @description With `all`, an admin also gets what they could decide as a substitute. */
+                scope?: "mine" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestSummaryPageDto"];
+                };
             };
             /** @description Any error */
             default: {

@@ -71,7 +71,12 @@ Queda para la fase 5 cancelar una compra ya aprobada, porque libera presupuesto.
 
 ## Fase 4 · Aprobaciones
 
-- Reglas configurables, pasos en orden, devolución, historial y control de concurrencia.
+**Estado (26-12-2026):** implementada y probada en local. Revisado a mano: aprobar, devolver, corregir y reenviar en una segunda ronda, comentar, decisión sobre una solicitud que ya había cambiado y bandeja de responsable, finanzas y administración.
+
+- Pasos en orden, devolución, rechazo, comentarios, historial, bandeja de pendientes y control de concurrencia.
+- Las reglas son datos de cada empresa, pero cambiarlas desde la aplicación es de la fase 6.
+
+Queda para la fase 5 todo lo que toca al presupuesto al decidir: comprobarlo, autorizar excesos, añadir el paso de finanzas a mitad y registrar movimientos. Las solicitudes aprobadas antes de esa fase no tendrán movimientos.
 
 **Hecho cuando:** la tabla rol × acción × estado pasa y dos decisiones simultáneas no rompen el flujo.
 
@@ -135,7 +140,6 @@ Hay una propuesta para cada una. La columna «Antes de» indica cuándo hace fal
 | D-7 | ¿Se puede aprobar sin presupuesto suficiente? | Solo finanzas, con comentario | Fácil | Fase 5 |
 | D-12 | ¿Cuánto se conservan los datos personales? | Consultarlo con asesoría legal | Medio | Fase 8 |
 | D-15 | ¿Se añade una librería de gráficos? | La que usa shadcn/ui (Recharts), cargada solo en presupuestos | Fácil | Fase 5 |
-| D-13 | ¿Un administrador puede aprobar lo suyo? | No, aunque tenga «acceso completo» | Fácil | Fase 4 |
 
 ## Decisiones aceptadas
 
@@ -150,6 +154,7 @@ Hay una propuesta para cada una. La columna «Antes de» indica cuándo hace fal
 | D-9 | Una persona puede pertenecer a varias empresas | 26-12-2026 |
 | D-10 | `class-validator` en la API y Zod en el frontend y los campos personalizados | 26-12-2026 |
 | D-11 | Adjuntos en el disco del servidor y una sola instancia de la API; el proveedor se elige en la fase 8 | 26-12-2026 |
+| D-13 | Nadie decide sobre su propia solicitud, tampoco un administrador | 26-12-2026 |
 | D-14 | Prisma 7.10, con versión fijada ([motivo](ARCHITECTURE.md#versiones)) | 26-12-2026 |
 
 ## Riesgos

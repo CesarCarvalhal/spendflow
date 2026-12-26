@@ -1,6 +1,6 @@
 import { AppError, notFound } from '../../common/errors.js';
 import type { TenantTx } from '../../database/tenant-db.js';
-import type { Prisma } from '../../generated/prisma/client.js';
+import type { Prisma, Request } from '../../generated/prisma/client.js';
 import type { RequestStatus } from '../../generated/prisma/enums.js';
 import type { Principal } from '../auth/principal.js';
 
@@ -27,10 +27,14 @@ export function visibleRequests(principal: Principal): Prisma.RequestWhereInput 
   return { tenantId, OR: conditions };
 }
 
-export const REQUEST_ACTIONS = ['edit', 'submit', 'cancel'] as const;
+const REQUESTER_ACTIONS = ['edit', 'submit', 'cancel'] as const;
+type RequesterAction = (typeof REQUESTER_ACTIONS)[number];
+
+const DECISION_ACTIONS = ['approve', 'reject', 'return'] as const;
+export const REQUEST_ACTIONS = [...REQUESTER_ACTIONS, ...DECISION_ACTIONS, 'comment'] as const;
 export type RequestAction = (typeof REQUEST_ACTIONS)[number];
 
-const ALLOWED_STATUSES: Record<RequestAction, readonly RequestStatus[]> = {
+const ALLOWED_STATUSES: Record<RequesterAction, readonly RequestStatus[]> = {
   edit: ['DRAFT', 'RETURNED'],
   submit: ['DRAFT', 'RETURNED'],
   cancel: ['DRAFT', 'RETURNED', 'PENDING_APPROVAL'],
@@ -41,15 +45,22 @@ interface Target {
   status: RequestStatus;
 }
 
-/** All of these belong to the requester. Deciding arrives in phase 4. */
-export const allowedActions = (user: Principal, request: Target): RequestAction[] =>
-  REQUEST_ACTIONS.filter(
+/** For somebody who can see the request. */
+export const allowedActions = (
+  user: Principal,
+  request: Target,
+  canDecide: boolean,
+): RequestAction[] => [
+  ...REQUESTER_ACTIONS.filter(
     (action) =>
       request.requesterId === user.userId && ALLOWED_STATUSES[action].includes(request.status),
-  );
+  ),
+  ...(canDecide ? DECISION_ACTIONS : []),
+  ...(request.status === 'DRAFT' ? [] : (['comment'] as const)),
+];
 
 /** The person can already see the request, so the error may say why. */
-export function assertCan(user: Principal, action: RequestAction, request: Target): void {
+export function assertCan(user: Principal, action: RequesterAction, request: Target): void {
   if (request.requesterId !== user.userId) {
     throw new AppError('FORBIDDEN', 'Only the requester can do this.');
   }
@@ -67,4 +78,23 @@ export async function lockVisibleRequest(tx: TenantTx, user: Principal, id: stri
   const request = await tx.request.findFirst({ where: { AND: [{ id }, visibleRequests(user)] } });
   if (!request) throw notFound();
   return request;
+}
+
+/** Somebody else may have changed it since the person looked. */
+export function assertVersion(request: Request, version: number): void {
+  if (request.version !== version) {
+    throw new AppError('VERSION_CONFLICT', 'The request changed in the meantime.');
+  }
+}
+
+/** Only for a locked request. Every change moves the version. */
+export async function saveRequest(
+  tx: TenantTx,
+  { tenantId, id }: Request,
+  data: Prisma.RequestUncheckedUpdateInput,
+): Promise<void> {
+  await tx.request.update({
+    where: { tenantId_id: { tenantId, id } },
+    data: { ...data, version: { increment: 1 } },
+  });
 }

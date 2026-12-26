@@ -9,6 +9,7 @@ import type { RequestDetail } from '@/lib/api/types';
 import { formatRequestNumber } from '@/lib/format';
 import { actorName, TYPE_LABELS } from '@/lib/labels';
 import { ApprovalSteps } from './approval-steps';
+import { CommentForm } from './comment-form';
 import { RequestActions } from './request-actions';
 import { BudgetImpact, RequestData } from './request-data';
 import { RequestHistory } from './request-history';
@@ -50,6 +51,7 @@ function RequestContent({ request }: { request: RequestDetail }) {
         <div className="min-w-0 space-y-4">
           <RequestData request={request} />
           <Panel title="Historial">
+            {request.allowedActions.includes('comment') && <CommentForm requestId={request.id} />}
             <RequestHistory requestId={request.id} />
           </Panel>
         </div>

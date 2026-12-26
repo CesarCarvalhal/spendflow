@@ -10,8 +10,10 @@ import type { Principal } from '../auth/principal.js';
 import type { BudgetImpactDto } from '../budgets/budgets.dto.js';
 import { BudgetsService } from '../budgets/budgets.service.js';
 import type { FormFieldDto } from '../settings/form-field.dto.js';
+import { isManagerOf, whyCannotDecide } from './deciders.js';
 import { allowedActions, visibleRequests } from './request-access.js';
 import type {
+  ApprovalsQuery,
   RequestDetailDto,
   RequestEventDto,
   RequestsQuery,
@@ -112,6 +114,48 @@ export class RequestsService {
     });
   }
 
+  /** What the person can decide now: the same answer as `whyCannotDecide`, for a whole page. */
+  listDecidable(user: Principal, query: ApprovalsQuery): Promise<Page<RequestSummaryDto>> {
+    const { tenantId, userId, role, permissions } = user;
+    const ownSteps: Prisma.ApprovalStepWhereInput[] = [
+      ...(permissions.has('finance.review') ? [{ type: 'FINANCE' as const }] : []),
+      ...(permissions.has('requests.decide')
+        ? [
+            { assigneeId: userId },
+            {
+              type: 'TEAM_MANAGER' as const,
+              request: { team: { members: { some: { userId, isManager: true } } } },
+            },
+          ]
+        : []),
+    ];
+    const seesAll = role === 'ADMIN' && query.scope === 'all';
+    return this.db.run(tenantId, async (tx) => {
+      // Prisma cannot compare the round of a step with the one of its request.
+      const decided = await tx.$queryRaw<{ id: string }[]>`
+        SELECT r.id FROM requests r
+        JOIN approval_steps s
+          ON s.tenant_id = r.tenant_id AND s.request_id = r.id AND s.round = r.round
+        WHERE r.tenant_id = ${tenantId}::uuid AND r.status = 'PENDING_APPROVAL'
+          AND s.decided_by_id = ${userId}::uuid`;
+      const where: Prisma.RequestWhereInput = {
+        tenantId,
+        status: 'PENDING_APPROVAL',
+        requesterId: { not: userId },
+        id: { notIn: decided.map(({ id }) => id) },
+        steps: { some: { status: 'ACTIVE', ...(!seesAll && { OR: ownSteps }) } },
+      };
+      const total = await tx.request.count({ where });
+      const rows = await tx.request.findMany({
+        where,
+        include: summaryInclude,
+        orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
+        ...pageArgs(query),
+      });
+      return toPage(rows.map(toSummaryDto), total, query);
+    });
+  }
+
   get(user: Principal, id: string): Promise<RequestDetailDto> {
     const { tenantId } = user;
     return this.db.run(tenantId, async (tx) => {
@@ -135,6 +179,14 @@ export class RequestsService {
           where: { AND: [{ id: row.purchaseId }, visibleRequests(user)] },
           select: { id: true, number: true, title: true },
         }));
+      const canDecide =
+        row.status === 'PENDING_APPROVAL' &&
+        !whyCannotDecide(
+          user,
+          row,
+          row.steps.filter(({ round }) => round === row.round),
+          await isManagerOf(tx, user, row.teamId),
+        );
       return {
         ...toSummaryDto(row),
         description: row.description,
@@ -168,7 +220,7 @@ export class RequestsService {
         })),
         purchase: purchase || null,
         budget: await this.getBudget(tx, user, row),
-        allowedActions: allowedActions(user, row),
+        allowedActions: allowedActions(user, row, canDecide),
       };
     });
   }

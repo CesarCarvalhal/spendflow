@@ -236,7 +236,7 @@ describe('sending', () => {
     expect(body).toMatchObject({
       status: 'PENDING_APPROVAL',
       round: 1,
-      allowedActions: ['cancel'],
+      allowedActions: ['cancel', 'comment'],
       // Nobody created a budget, so finance must have a say.
       budget: { id: null, status: 'MISSING' },
       steps: [
@@ -395,7 +395,11 @@ describe('cancelling', () => {
     const cancel = (version: number) =>
       as.employee.post(`/requests/${sent.id}/cancel`, { version });
     const { body } = await cancel(sent.version);
-    expect(body).toMatchObject({ status: 'CANCELLED', currentStep: null, allowedActions: [] });
+    expect(body).toMatchObject({
+      status: 'CANCELLED',
+      currentStep: null,
+      allowedActions: ['comment'],
+    });
     expect(body.steps.map(({ status }: { status: string }) => status)).toEqual([
       'SKIPPED',
       'SKIPPED',
@@ -497,6 +501,6 @@ describe('who can do what', () => {
     expect(await statuses(as.manager, sent.id)).toEqual(readOnly);
     expect(await statuses(as.finance, sent.id)).toEqual(readOnly);
     expect(await statuses(as.admin, sent.id)).toEqual(readOnly);
-    expect((await as.manager.get(`/requests/${sent.id}`)).body.allowedActions).toEqual([]);
+    expect((await as.finance.get(`/requests/${sent.id}`)).body.allowedActions).toEqual(['comment']);
   });
 });

@@ -6,6 +6,7 @@ import { LoginPage } from '@/features/auth/login-page';
 import { BudgetPage } from '@/features/budgets/budget-page';
 import { BudgetsPage } from '@/features/budgets/budgets-page';
 import { OverviewPage } from '@/features/overview/overview-page';
+import { PendingPage } from '@/features/requests/pending-page';
 import { RequestPage } from '@/features/requests/request-page';
 import { RequestsPage } from '@/features/requests/requests-page';
 import { TeamDetailPage } from '@/features/team/team-detail-page';
@@ -38,6 +39,11 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <OverviewPage /> },
       { path: 'requests', element: <RequestsPage /> },
+      {
+        path: 'requests/pending',
+        element: <RequireAnyPermission anyOf={['requests.decide', 'finance.review']} />,
+        children: [{ index: true, element: <PendingPage /> }],
+      },
       { path: 'requests/:id', element: <RequestPage /> },
       {
         path: 'requests/:id/edit',

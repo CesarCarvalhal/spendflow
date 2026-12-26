@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router';
 
 const LABELS: Record<string, string> = {
   requests: 'Solicitudes',
+  pending: 'Pendientes de mí',
   purchases: 'Compras',
   expenses: 'Gastos',
   new: 'Crear',
