@@ -5,7 +5,7 @@ import {
   type FormField,
   initialValues,
 } from '@spendflow/shared';
-import { AppError, type FieldError } from '../../common/errors.js';
+import { AppError, type FieldError, invalid } from '../../common/errors.js';
 import { toMinor } from '../../common/money.js';
 import { TenantDb, type TenantTx } from '../../database/tenant-db.js';
 import type { Prisma, Request } from '../../generated/prisma/client.js';
@@ -36,9 +36,6 @@ interface Step {
   assigneeId: string | null;
   origin: StepOrigin;
 }
-
-const invalid = (errors: FieldError[]) =>
-  new AppError('VALIDATION_ERROR', 'Some fields are not valid.', errors);
 
 /** Every change of a request by its requester. Rules in docs/WORKFLOWS.md. */
 @Injectable()
@@ -109,6 +106,8 @@ export class RequestWorkflowService {
       const { amountMinor, spendDate } = assertComplete(request);
       if (purchaseId) await this.purchases.lockOpen(tx, tenantId, purchaseId);
 
+      // Rules and steps are two queries: nobody can change a rule between them.
+      await tx.$queryRaw`SELECT 1 FROM tenants WHERE id = ${tenantId}::uuid FOR KEY SHARE`;
       const rules = await tx.approvalRule.findMany({
         where: { tenantId, isActive: true },
         include: { steps: { orderBy: { position: 'asc' } } },

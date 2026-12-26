@@ -1,6 +1,7 @@
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
 import { describeField, FormField } from '@/components/shared/form-field';
+import { Notice } from '@/components/shared/notice';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -65,14 +66,6 @@ function financeCheck(choice: Choice, { currentStep, budget }: RequestDetail) {
     overrunMinor: isFinance && budget?.status === 'INSUFFICIENT' ? budget.missingMinor : null,
     lacksBudget: isFinance && budget?.status === 'MISSING',
   };
-}
-
-function Notice({ children }: { children: ReactNode }) {
-  return (
-    <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-pretty">
-      {children}
-    </p>
-  );
 }
 
 function ActionDialog({

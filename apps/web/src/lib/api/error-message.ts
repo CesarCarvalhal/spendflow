@@ -1,6 +1,8 @@
 import { ApiError } from './client';
 
 const MESSAGES: Partial<Record<NonNullable<ApiError['code']>, string>> = {
+  VALIDATION_ERROR: 'Hay algún dato que no es válido. Revísalo y vuelve a probar.',
+  DUPLICATE_VALUE: 'Ya existe otro igual. Cambia el nombre.',
   FORBIDDEN: 'No tienes permiso para hacer esto.',
   SELF_APPROVAL_FORBIDDEN: 'No puedes decidir sobre tu propia solicitud.',
   DUPLICATE_APPROVER: 'Ya has decidido otro paso: este le corresponde a otra persona.',
@@ -9,6 +11,13 @@ const MESSAGES: Partial<Record<NonNullable<ApiError['code']>, string>> = {
   VERSION_CONFLICT:
     'Ha cambiado mientras la tenías abierta. Recarga la página para ver la última versión.',
   INVALID_TRANSITION: 'Su estado ha cambiado y ya no se puede. Recarga la página.',
+  LAST_ADMIN: 'La empresa necesita al menos una persona activa que la administre.',
+  ACCOUNT_SHARED:
+    'Esta persona también usa otra empresa, así que solo ella puede cambiar su contraseña.',
+  DEFAULT_REQUIRED: 'El que se aplica por defecto siempre tiene que estar activo.',
+  BUDGET_OVERLAP: 'El equipo ya tiene un presupuesto en esas fechas.',
+  BUDGET_IN_USE:
+    'Ya tiene movimientos: no se puede borrar, ni cambiar sus fechas, ni bajar de lo comprometido y consumido.',
   FILE_TOO_LARGE: 'Cada archivo puede ocupar hasta 10 MB.',
   UNSUPPORTED_FILE_TYPE: 'El contenido no es un PDF, JPG, PNG o WebP válido.',
   BUDGET_NOT_FOUND: 'No hay presupuesto para esa fecha. Créalo antes de aprobar.',

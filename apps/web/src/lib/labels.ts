@@ -1,7 +1,8 @@
-import type { GrantablePermission, Role } from '@spendflow/shared';
+import type { FieldType, GrantablePermission, Role } from '@spendflow/shared';
 import type {
   AppNotification,
   BudgetEntryType,
+  OrganizationUser,
   RequestStatus,
   RequestType,
   StepType,
@@ -22,13 +23,31 @@ export const TYPE_LABELS: Record<RequestType, string> = { PURCHASE: 'Compra', EX
 export const STEP_LABELS: Record<StepType, string> = {
   TEAM_MANAGER: 'Responsable',
   FINANCE: 'Finanzas',
-  SPECIFIC_USER: 'Dirección',
+  SPECIFIC_USER: 'Persona designada',
+};
+
+export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
+  TEXT: 'Texto corto',
+  TEXTAREA: 'Texto largo',
+  NUMBER: 'Número',
+  MONEY: 'Importe',
+  DATE: 'Fecha',
+  SELECT: 'Lista',
+  MULTI_SELECT: 'Varias opciones',
+  BOOLEAN: 'Casilla',
+  FILE: 'Archivos',
 };
 
 export const ROLE_LABELS: Record<Role, string> = {
   EMPLOYEE: 'Empleado',
   MANAGER: 'Responsable',
   ADMIN: 'Administrador',
+};
+
+export const USER_STATUS_LABELS: Record<OrganizationUser['status'], string> = {
+  ACTIVE: 'Activo',
+  INVITED: 'Invitado',
+  DISABLED: 'Desactivado',
 };
 
 export const GRANTED_LABELS: Record<GrantablePermission, string> = {
@@ -49,6 +68,18 @@ export const ENTRY_LABELS: Record<BudgetEntryType, string> = {
   COMMIT: 'Compra comprometida',
   RELEASE: 'Compromiso liberado',
   CONSUME: 'Gasto consumido',
+};
+
+/** What the audit log talks about. */
+export const ENTITY_LABELS: Record<string, string> = {
+  request: 'Solicitudes',
+  user: 'Usuarios',
+  team: 'Equipos',
+  budget: 'Presupuestos',
+  form: 'Formularios',
+  approval_rule: 'Reglas de aprobación',
+  category: 'Categorías',
+  organization: 'Empresa',
 };
 
 /** Read after the name of who did it. */
@@ -83,6 +114,13 @@ const ACTION_LABELS: Record<string, string> = {
   'budget.created': 'creó un presupuesto',
   'budget.updated': 'cambió un presupuesto',
   'budget.deleted': 'borró un presupuesto',
+  'form.created': 'creó un formulario',
+  'form.updated': 'cambió los ajustes de un formulario',
+  'form.published': 'publicó una versión de un formulario',
+  'approval_rule.created': 'creó una regla de aprobación',
+  'approval_rule.updated': 'cambió una regla de aprobación',
+  'approval_rule.deleted': 'borró una regla de aprobación',
+  'approval_rule.reordered': 'cambió el orden de las reglas de aprobación',
   'organization.updated': 'cambió los datos de la empresa',
 };
 

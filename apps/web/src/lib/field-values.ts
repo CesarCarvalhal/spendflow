@@ -12,7 +12,7 @@ import {
   parseMoney,
   parseNumber,
   toMoneyInput,
-} from '@/lib/format';
+} from './format';
 
 /** What a control holds while the person types. */
 export type FieldInput = string | boolean | string[];

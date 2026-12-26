@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { ApiError } from '@/lib/api/client';
 import type { RequestDetail, RequestInput, RequestType } from '@/lib/api/types';
 import { parseMoney, toMoneyInput } from '@/lib/format';
-import { type FieldInput, fromInputs, issueMessage, toInputs } from './field-values';
+import { type FieldInput, fromInputs, issueMessage, toInputs } from '@/lib/field-values';
 
 const today = () => new Date().toLocaleDateString('sv-SE');
 const optionalText = (max: number) =>

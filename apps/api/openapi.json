@@ -1481,6 +1481,45 @@
         "tags": [
           "forms"
         ]
+      },
+      "post": {
+        "operationId": "FormsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFormDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "forms"
+        ]
       }
     },
     "/api/v1/forms/resolve": {
@@ -1532,7 +1571,105 @@
         ]
       }
     },
+    "/api/v1/forms/{id}": {
+      "patch": {
+        "operationId": "FormsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFormDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "forms"
+        ]
+      }
+    },
     "/api/v1/forms/{id}/versions": {
+      "post": {
+        "operationId": "FormsController_publish",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishFormDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormVersionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "forms"
+        ]
+      },
       "get": {
         "operationId": "FormsController_listVersions",
         "parameters": [
@@ -1629,6 +1766,160 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "approval-rules"
+        ]
+      },
+      "post": {
+        "operationId": "ApprovalRulesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveApprovalRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRuleDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "approval-rules"
+        ]
+      }
+    },
+    "/api/v1/approval-rules/order": {
+      "put": {
+        "operationId": "ApprovalRulesController_reorder",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalRulesOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "approval-rules"
+        ]
+      }
+    },
+    "/api/v1/approval-rules/{id}": {
+      "put": {
+        "operationId": "ApprovalRulesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveApprovalRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRuleDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "approval-rules"
+        ]
+      },
+      "delete": {
+        "operationId": "ApprovalRulesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
           },
           "default": {
             "description": "Any error",
@@ -4146,6 +4437,70 @@
           "createdAt"
         ]
       },
+      "CreateFormDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "requestType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestType"
+              }
+            ]
+          },
+          "copyFromId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Form whose fields are copied."
+          }
+        },
+        "required": [
+          "name",
+          "requestType"
+        ]
+      },
+      "UpdateFormDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "An inactive form loses its categories."
+          },
+          "categoryIds": {
+            "description": "Replaces the previous ones, and takes them from other forms of the same type.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "PublishFormDto": {
+        "type": "object",
+        "properties": {
+          "baseVersion": {
+            "type": "number",
+            "description": "Version the person was editing."
+          },
+          "fields": {
+            "description": "Complete definition, in order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormFieldDto"
+            }
+          }
+        },
+        "required": [
+          "baseVersion",
+          "fields"
+        ]
+      },
       "FormVersionPageDto": {
         "type": "object",
         "properties": {
@@ -4299,6 +4654,89 @@
           "page",
           "pageSize",
           "total"
+        ]
+      },
+      "ApprovalRuleStepInputDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StepType"
+              }
+            ]
+          },
+          "assigneeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Only, and always, in `SPECIFIC_USER`."
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "SaveApprovalRuleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "requestType": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestType"
+              }
+            ]
+          },
+          "teamId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "categoryId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "aboveAmountMinor": {
+            "type": "number",
+            "nullable": true,
+            "description": "Applies to amounts strictly above it."
+          },
+          "steps": {
+            "description": "In the order they are decided.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalRuleStepInputDto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "isActive",
+          "steps"
+        ]
+      },
+      "ApprovalRulesOrderDto": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "description": "Every rule except the default one, which always goes last.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "ids"
         ]
       },
       "CurrentStepDto": {
@@ -5666,6 +6104,7 @@
           "PURCHASE_HAS_EXPENSES",
           "ACCOUNT_SHARED",
           "LAST_ADMIN",
+          "DEFAULT_REQUIRED",
           "DUPLICATE_VALUE",
           "TOKEN_EXPIRED",
           "FILE_TOO_LARGE",

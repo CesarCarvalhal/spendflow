@@ -413,7 +413,7 @@ export interface paths {
         };
         get: operations["FormsController_list"];
         put?: never;
-        post?: never;
+        post: operations["FormsController_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -436,6 +436,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["FormsController_update"];
+        trace?: never;
+    };
     "/api/v1/forms/{id}/versions": {
         parameters: {
             query?: never;
@@ -445,7 +461,7 @@ export interface paths {
         };
         get: operations["FormsController_listVersions"];
         put?: never;
-        post?: never;
+        post: operations["FormsController_publish"];
         delete?: never;
         options?: never;
         head?: never;
@@ -461,8 +477,40 @@ export interface paths {
         };
         get: operations["ApprovalRulesController_list"];
         put?: never;
+        post: operations["ApprovalRulesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-rules/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ApprovalRulesController_reorder"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ApprovalRulesController_update"];
+        post?: never;
+        delete: operations["ApprovalRulesController_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1077,6 +1125,28 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        CreateFormDto: {
+            name: string;
+            requestType: components["schemas"]["RequestType"];
+            /**
+             * Format: uuid
+             * @description Form whose fields are copied.
+             */
+            copyFromId?: string;
+        };
+        UpdateFormDto: {
+            name?: string;
+            /** @description An inactive form loses its categories. */
+            isActive?: boolean;
+            /** @description Replaces the previous ones, and takes them from other forms of the same type. */
+            categoryIds?: string[];
+        };
+        PublishFormDto: {
+            /** @description Version the person was editing. */
+            baseVersion: number;
+            /** @description Complete definition, in order. */
+            fields: components["schemas"]["FormFieldDto"][];
+        };
         FormVersionPageDto: {
             items: components["schemas"]["FormVersionDto"][];
             page: number;
@@ -1108,6 +1178,31 @@ export interface components {
             page: number;
             pageSize: number;
             total: number;
+        };
+        ApprovalRuleStepInputDto: {
+            type: components["schemas"]["StepType"];
+            /**
+             * Format: uuid
+             * @description Only, and always, in `SPECIFIC_USER`.
+             */
+            assigneeId?: string | null;
+        };
+        SaveApprovalRuleDto: {
+            name: string;
+            isActive: boolean;
+            requestType?: components["schemas"]["RequestType"] | null;
+            /** Format: uuid */
+            teamId?: string | null;
+            /** Format: uuid */
+            categoryId?: string | null;
+            /** @description Applies to amounts strictly above it. */
+            aboveAmountMinor?: number | null;
+            /** @description In the order they are decided. */
+            steps: components["schemas"]["ApprovalRuleStepInputDto"][];
+        };
+        ApprovalRulesOrderDto: {
+            /** @description Every rule except the default one, which always goes last. */
+            ids: string[];
         };
         CurrentStepDto: {
             /** Format: uuid */
@@ -1506,7 +1601,7 @@ export interface components {
             count: number;
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_ERROR" | "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "FORBIDDEN" | "SELF_APPROVAL_FORBIDDEN" | "DUPLICATE_APPROVER" | "NOT_FOUND" | "VERSION_CONFLICT" | "INVALID_TRANSITION" | "FORM_OUTDATED" | "BUDGET_NOT_FOUND" | "BUDGET_EXCEEDED" | "BUDGET_OVERLAP" | "BUDGET_IN_USE" | "PURCHASE_NOT_AVAILABLE" | "PURCHASE_HAS_PENDING_EXPENSES" | "PURCHASE_HAS_EXPENSES" | "ACCOUNT_SHARED" | "LAST_ADMIN" | "DUPLICATE_VALUE" | "TOKEN_EXPIRED" | "FILE_TOO_LARGE" | "UNSUPPORTED_FILE_TYPE" | "RATE_LIMITED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_ERROR" | "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "FORBIDDEN" | "SELF_APPROVAL_FORBIDDEN" | "DUPLICATE_APPROVER" | "NOT_FOUND" | "VERSION_CONFLICT" | "INVALID_TRANSITION" | "FORM_OUTDATED" | "BUDGET_NOT_FOUND" | "BUDGET_EXCEEDED" | "BUDGET_OVERLAP" | "BUDGET_IN_USE" | "PURCHASE_NOT_AVAILABLE" | "PURCHASE_HAS_PENDING_EXPENSES" | "PURCHASE_HAS_EXPENSES" | "ACCOUNT_SHARED" | "LAST_ADMIN" | "DEFAULT_REQUIRED" | "DUPLICATE_VALUE" | "TOKEN_EXPIRED" | "FILE_TOO_LARGE" | "UNSUPPORTED_FILE_TYPE" | "RATE_LIMITED" | "INTERNAL_ERROR";
         FieldErrorDto: {
             /** @example email */
             path: string;
@@ -2568,6 +2663,38 @@ export interface operations {
             };
         };
     };
+    FormsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFormDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
     FormsController_resolve: {
         parameters: {
             query: {
@@ -2586,6 +2713,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FormVersionDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    FormsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFormDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormDto"];
                 };
             };
             /** @description Any error */
@@ -2632,6 +2793,40 @@ export interface operations {
             };
         };
     };
+    FormsController_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishFormDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormVersionDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
     ApprovalRulesController_list: {
         parameters: {
             query?: {
@@ -2651,6 +2846,130 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApprovalRulePageDto"];
                 };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    ApprovalRulesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveApprovalRuleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalRuleDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    ApprovalRulesController_reorder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalRulesOrderDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    ApprovalRulesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveApprovalRuleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalRuleDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    ApprovalRulesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Any error */
             default: {

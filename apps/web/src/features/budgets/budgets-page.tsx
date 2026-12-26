@@ -1,10 +1,13 @@
 import { ChartPie } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { BudgetBar, BudgetLegend } from '@/components/shared/budget-bar';
+import { BudgetDialog } from '@/components/shared/budget-dialog';
 import { PageHeader } from '@/components/shared/page-header';
 import { Panel } from '@/components/shared/panel';
 import { EmptyState, LoadingRows, QueryState } from '@/components/shared/states';
 import { ThresholdBadge } from '@/components/shared/threshold-badge';
+import { Button } from '@/components/ui/button';
 import { useBudgets, useBudgetsOverview, useSession } from '@/lib/api/hooks';
 import type { Budget } from '@/lib/api/types';
 import { formatWholeMoney, today } from '@/lib/format';
@@ -58,7 +61,9 @@ export function BudgetsPage() {
   const { role, permissions } = useSession();
   const seesCompany =
     permissions.includes('finance.review') || permissions.includes('budgets.manage');
+  const canManage = permissions.includes('budgets.manage');
   const budgets = useBudgets();
+  const [isCreating, setCreating] = useState(false);
   return (
     <>
       <PageHeader
@@ -68,13 +73,27 @@ export function BudgetsPage() {
             ? 'Lo que queda disponible en tus equipos.'
             : 'Consumido, comprometido y disponible por equipo.'
         }
-        actions={<BudgetLegend />}
+        actions={
+          <>
+            <BudgetLegend />
+            {canManage && (
+              <Button size="lg" onClick={() => setCreating(true)}>
+                Nuevo presupuesto
+              </Button>
+            )}
+          </>
+        }
       />
       {seesCompany && <CompanyTotals />}
       <QueryState query={budgets}>
         {(items) =>
           items.length === 0 ? (
-            <EmptyState icon={ChartPie} title="Tu equipo aún no tiene presupuesto" />
+            <EmptyState
+              icon={ChartPie}
+              title={
+                seesCompany ? 'Todavía no hay presupuestos' : 'Tu equipo aún no tiene presupuesto'
+              }
+            />
           ) : (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {items.map((budget) => (
@@ -84,6 +103,7 @@ export function BudgetsPage() {
           )
         }
       </QueryState>
+      {isCreating && <BudgetDialog onClose={() => setCreating(false)} />}
     </>
   );
 }

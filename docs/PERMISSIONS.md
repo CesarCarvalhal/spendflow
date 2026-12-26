@@ -76,7 +76,7 @@ Se aplican a todos, **también al administrador**:
 1. Nadie decide sobre su propia solicitud.
 2. Nadie decide dos pasos de la misma ronda. Única excepción: quien decidió el paso de finanzas puede decidir el paso `FINANCE` que se añade por falta de presupuesto.
 
-Consecuencia: una empresa necesita al menos dos personas capaces de decidir. Con un único administrador, sus propias solicitudes solo avanzan si otra persona puede decidir cada paso. La interfaz debe avisarlo al configurar las reglas **[F6]**.
+Consecuencia: una empresa necesita al menos dos personas capaces de decidir. Con un único administrador, sus propias solicitudes solo avanzan si otra persona puede decidir cada paso. La interfaz lo avisa al configurar las reglas.
 
 Por la segunda norma, quien aprueba un paso y tiene a su nombre otro posterior ya no podrá decidir ese: le tocará a un administrador. El diálogo lo avisa antes de aprobar. Si no hay otro administrador, la solicitud se queda parada hasta que el solicitante la cancele.
 

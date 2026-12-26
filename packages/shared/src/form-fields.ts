@@ -39,9 +39,9 @@ export interface CustomValueIssue {
   code: 'required' | 'invalid' | 'min' | 'max' | 'unknown';
 }
 
-const MAX_LENGTH = { TEXT: 500, TEXTAREA: 5000 };
-const MAX_NUMBER = 1e13;
-const MAX_FILES = 10;
+export const MAX_LENGTH = { TEXT: 500, TEXTAREA: 5000 };
+export const MAX_NUMBER = 1e13;
+export const MAX_FILES = 10;
 
 const isMissing = (value: unknown): boolean =>
   value === undefined ||
@@ -78,7 +78,7 @@ export function visibleFields(
 }
 
 /** The value of a field that has one. Whether it can be missing is decided apart. */
-function valueSchema({ type, options, validation }: FormField): z.ZodType<FieldValue> {
+export function valueSchema({ type, options, validation }: FormField): z.ZodType<FieldValue> {
   const min = validation?.min;
   const max = validation?.max;
   const minNumber = typeof min === 'number' ? min : undefined;

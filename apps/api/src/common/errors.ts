@@ -19,6 +19,7 @@ const STATUS_BY_CODE = {
   PURCHASE_HAS_EXPENSES: 409,
   ACCOUNT_SHARED: 409,
   LAST_ADMIN: 409,
+  DEFAULT_REQUIRED: 409,
   DUPLICATE_VALUE: 409,
   TOKEN_EXPIRED: 410,
   FILE_TOO_LARGE: 413,
@@ -49,4 +50,6 @@ export class AppError extends Error {
   }
 }
 
+export const invalid = (errors: FieldError[]) =>
+  new AppError('VALIDATION_ERROR', 'Some fields are not valid.', errors);
 export const notFound = () => new AppError('NOT_FOUND', 'The resource does not exist.');

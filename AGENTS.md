@@ -2,7 +2,7 @@
 
 SaaS multiempresa de compras, gastos, aprobaciones y presupuestos. Monorepo pnpm: `apps/api` (NestJS, Prisma, PostgreSQL), `apps/web` (React, Vite) y `packages/shared`.
 
-**Estado: fases 0 a 5 implementadas.** No empieces una fase de [ROADMAP](docs/ROADMAP.md) sin que el usuario lo pida.
+**Estado: fases 0 a 6 implementadas.** No empieces una fase de [ROADMAP](docs/ROADMAP.md) sin que el usuario lo pida.
 
 ## Qué leer
 
@@ -56,7 +56,7 @@ Si el código y la documentación se contradicen, avisa; no elijas en silencio. 
 - Datos del servidor con TanStack Query, sin copiarlos a estado local.
 - Tipos de la API generados; `lib/api/types.ts` solo les da nombre.
 - Los componentes piden datos con los hooks de `lib/api/hooks.ts`. Los errores se traducen por `code` en `lib/api/error-message.ts`.
-- Los campos personalizados se validan con `checkCustomValues` de `packages/shared`, también en la API. No dupliques sus reglas.
+- Los campos personalizados se validan con `checkCustomValues` y su definición con `checkFormDefinition`, de `packages/shared`, también en la API. No dupliques sus reglas.
 - Textos de estados y roles en `lib/labels.ts`; dinero y fechas con `lib/format.ts`.
 - React Hook Form y Zod en formularios. Filtros en la URL.
 - Una funcionalidad no importa de otra.

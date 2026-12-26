@@ -6,7 +6,7 @@ import type { RequestDetail } from '@/lib/api/types';
 import { formatDate, formatMoney, formatRequestNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { AttachmentLinks } from './attachments';
-import { answeredFields } from './field-values';
+import { answeredFields } from '@/lib/field-values';
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (

@@ -2,7 +2,7 @@
 
 El contrato de referencia es el OpenAPI generado (`apps/api/openapi.json`, visible en Swagger). Este documento explica las reglas y describe también lo que aún no existe.
 
-**Implementado (fases 2 a 5):** autenticación, usuarios, equipos, categorías, empresa, avisos, auditoría, solicitudes, aprobaciones y presupuestos completos; lectura de formularios y reglas. Lo que falta indica su fase con **[F6]** o **[F7]**.
+**Implementado (fases 2 a 6):** todo menos la demo, marcada con **[F7]**.
 
 ## Convenciones
 
@@ -44,7 +44,7 @@ En validación, `errors` contiene elementos como `{ "path": "email", "code": "is
 | 403 | `SELF_APPROVAL_FORBIDDEN` | Decide sobre su propia solicitud |
 | 403 | `DUPLICATE_APPROVER` | Ya decidió otro paso de la ronda |
 | 404 | `NOT_FOUND` | No existe o no es visible |
-| 409 | `VERSION_CONFLICT` | La solicitud cambió |
+| 409 | `VERSION_CONFLICT` | La solicitud, el formulario o la lista de reglas cambió |
 | 409 | `INVALID_TRANSITION` | El estado no admite la acción |
 | 409 | `FORM_OUTDATED` | Hay una versión nueva del formulario |
 | 409 | `BUDGET_NOT_FOUND` | No hay presupuesto para equipo y fecha |
@@ -56,6 +56,7 @@ En validación, `errors` contiene elementos como `{ "path": "email", "code": "is
 | 409 | `PURCHASE_HAS_EXPENSES` | No se puede cancelar: tiene gastos |
 | 409 | `ACCOUNT_SHARED` | La persona también pertenece a otra empresa, aunque esté desactivada en ella; no se genera su enlace de contraseña |
 | 409 | `LAST_ADMIN` | Dejaría la empresa sin administrador |
+| 409 | `DEFAULT_REQUIRED` | Desactivar o borrar el formulario o la regla por defecto |
 | 409 | `DUPLICATE_VALUE` | Nombre o correo ya usado |
 | 410 | `TOKEN_EXPIRED` | Enlace caducado o usado |
 | 413 | `FILE_TOO_LARGE` | |
@@ -111,16 +112,46 @@ Escritura con `settings.manage`.
 | `POST /categories/:id/archive` · `/unarchive` | `settings.manage` | |
 | `GET /forms/resolve` | Sesión | `?type=&categoryId=`: formulario y versión que corresponden |
 | `GET /forms` | `settings.manage` | Lista; filtro `type` |
-| `POST /forms` **[F6]** | `settings.manage` | Crea; con `copyFromId`, duplica |
-| `PATCH /forms/:id` **[F6]** | `settings.manage` | Nombre, `isActive` y `categoryIds` |
+| `POST /forms` | `settings.manage` | Crea; con `copyFromId`, duplica |
+| `PATCH /forms/:id` | `settings.manage` | Nombre, `isActive` y `categoryIds` |
 | `GET /forms/:id/versions` | `settings.manage` | Historial |
-| `POST /forms/:id/versions` **[F6]** | `settings.manage` | Publica; envía `baseVersion` para detectar cambios ajenos |
+| `POST /forms/:id/versions` | `settings.manage` | Publica; envía `baseVersion` para detectar cambios ajenos |
 | `GET /approval-rules` | `settings.manage` | Con sus pasos |
-| `POST /approval-rules` **[F6]** | `settings.manage` | |
-| `PUT /approval-rules/:id` **[F6]** | `settings.manage` | Sustituye condiciones y pasos |
-| `DELETE /approval-rules/:id` **[F6]** | `settings.manage` | Salvo la regla por defecto |
-| `PUT /approval-rules/order` **[F6]** | `settings.manage` | Lista completa de identificadores |
+| `POST /approval-rules` | `settings.manage` | Crea, después de las demás |
+| `PUT /approval-rules/:id` | `settings.manage` | Sustituye condiciones y pasos |
+| `DELETE /approval-rules/:id` | `settings.manage` | Salvo la regla por defecto |
+| `PUT /approval-rules/order` | `settings.manage` | `{ "ids": […] }`: todas menos la de por defecto. `204` |
 | `GET /organization` · `PATCH /organization` | `settings.manage` | Nombre y `budgetAlertThresholds` |
+
+### Publicar un formulario
+
+```json
+{ "baseVersion": 3, "fields": [ … ] }
+```
+
+- `fields` es la definición completa, en orden, con la forma de [DATABASE.md](DATABASE.md#form_versions). La comprueba `checkFormDefinition`, de `packages/shared`, que también usa el editor.
+- Si `baseVersion` ya no es la vigente, `VERSION_CONFLICT`. Publicar lo mismo no crea otra versión.
+- Los errores señalan el sitio: `{ "path": "fields.2.options.0.label", "code": "duplicate" }`. Códigos: `required`, `invalid`, `duplicate`, `min`, `max`, `minAboveMax` y `notEarlier` (condición sobre un campo que no está antes).
+- `categoryIds` sustituye las categorías del formulario y se las quita a otros del mismo tipo.
+
+### Guardar una regla
+
+```json
+{
+  "name": "Más de 1.000 €",
+  "isActive": true,
+  "requestType": null,
+  "teamId": null,
+  "categoryId": null,
+  "aboveAmountMinor": 100000,
+  "steps": [
+    { "type": "TEAM_MANAGER" },
+    { "type": "SPECIFIC_USER", "assigneeId": "…" }
+  ]
+}
+```
+
+`PUT` sustituye la regla entera. Una regla activa solo admite equipos y categorías sin archivar y personas activas que no sean `EMPLOYEE` (`notAvailable`); una inactiva puede conservar lo que ya no está disponible.
 
 ## Solicitudes
 

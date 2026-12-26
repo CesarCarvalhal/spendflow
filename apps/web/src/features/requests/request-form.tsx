@@ -9,7 +9,7 @@ import { useSaveRequest, useSubmitRequest, useSession } from '@/lib/api/hooks';
 import type { RequestDetail, RequestType } from '@/lib/api/types';
 import { AttachmentField } from './attachments';
 import { CustomFields } from './custom-fields';
-import { toInputs } from './field-values';
+import { toInputs } from '@/lib/field-values';
 import { STEPS, StepList } from './form-steps';
 import { MainFields, TypeAndCategory } from './main-fields';
 import { BudgetImpact, RequestData } from './request-data';

@@ -1,3 +1,4 @@
+import type { FormField, GrantablePermission, Role } from '@spendflow/shared';
 import {
   queryOptions,
   useMutation,
@@ -9,10 +10,14 @@ import { api, hasCode } from './client';
 import { SESSION_KEY } from './query-client';
 import type {
   ApprovalFilters,
+  ApprovalRuleInput,
+  AuditFilters,
+  BudgetInput,
   Decision,
   RequestDetail,
   RequestFilters,
   RequestInput,
+  RequestType,
   Session,
 } from './types';
 
@@ -320,17 +325,20 @@ export const useBudgetCommitments = (id: string, page: number, pageSize: number)
 
 // --- Organization ---
 
-export const useCategories = () =>
+/** Archived ones are only for whoever manages them. */
+export const useCategories = (includeArchived = false) =>
   useQuery({
-    queryKey: ['categories'],
-    queryFn: ({ signal }) => api('get', '/api/v1/categories', { query: WHOLE_LIST }, signal),
+    queryKey: ['categories', includeArchived],
+    queryFn: ({ signal }) =>
+      api('get', '/api/v1/categories', { query: { ...WHOLE_LIST, includeArchived } }, signal),
     select: ({ items }) => items,
   });
 
-export const useTeams = () =>
+export const useTeams = (includeArchived = false) =>
   useQuery({
-    queryKey: ['teams', 'list'],
-    queryFn: ({ signal }) => api('get', '/api/v1/teams', { query: WHOLE_LIST }, signal),
+    queryKey: ['teams', 'list', includeArchived],
+    queryFn: ({ signal }) =>
+      api('get', '/api/v1/teams', { query: { ...WHOLE_LIST, includeArchived } }, signal),
     select: ({ items }) => items,
   });
 
@@ -373,11 +381,18 @@ export const useOrganizationSettings = () =>
     queryFn: ({ signal }) => api('get', '/api/v1/organization', {}, signal),
   });
 
-export const useOrganizationUsers = () =>
+export const useOrganizationUsers = (enabled = true) =>
   useQuery({
-    queryKey: ['users'],
+    enabled,
+    queryKey: ['users', 'list'],
     queryFn: ({ signal }) => api('get', '/api/v1/users', { query: WHOLE_LIST }, signal),
     select: ({ items }) => items,
+  });
+
+export const useOrganizationUser = (id: string) =>
+  useQuery({
+    queryKey: ['users', 'detail', id],
+    queryFn: ({ signal }) => api('get', '/api/v1/users/{id}', { path: { id } }, signal),
   });
 
 export const useForms = () =>
@@ -387,6 +402,21 @@ export const useForms = () =>
     select: ({ items }) => items,
   });
 
+/** The version in force, always as it is now: an old copy could not be published. */
+export const useCurrentFormVersion = (formId: string) =>
+  useQuery({
+    queryKey: ['forms', 'version', formId],
+    queryFn: ({ signal }) =>
+      api(
+        'get',
+        '/api/v1/forms/{id}/versions',
+        { path: { id: formId }, query: { pageSize: 1 } },
+        signal,
+      ),
+    select: ({ items }) => items[0],
+    gcTime: 0,
+  });
+
 export const useApprovalRules = () =>
   useQuery({
     queryKey: ['approval-rules'],
@@ -394,9 +424,123 @@ export const useApprovalRules = () =>
     select: ({ items }) => items,
   });
 
-export const useAuditEvents = (page: number, pageSize: number) =>
+export const useAuditEvents = (query: AuditFilters) =>
   useQuery({
-    queryKey: ['audit', page],
-    queryFn: ({ signal }) =>
-      api('get', '/api/v1/audit-events', { query: { page, pageSize } }, signal),
+    queryKey: ['audit', query],
+    queryFn: ({ signal }) => api('get', '/api/v1/audit-events', { query }, signal),
   });
+
+// --- Administration ---
+
+/** Names, roles or rules show up in many places, and this is rare: ask again for everything. */
+function useAdminMutation<T, R>(mutate: (input: T) => Promise<R>) {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: mutate, onSuccess: () => client.invalidateQueries() });
+}
+
+export const useUpdateOrganization = () =>
+  useAdminMutation((body: { name: string; budgetAlertThresholds: number[] }) =>
+    api('patch', '/api/v1/organization', { body }),
+  );
+
+export const useInviteUser = () =>
+  useAdminMutation((body: { name: string; email: string; role: Role }) =>
+    api('post', '/api/v1/users', { body }),
+  );
+export const useUpdateUser = (id: string) =>
+  useAdminMutation((body: { name: string; role?: Role }) =>
+    api('patch', '/api/v1/users/{id}', { path: { id }, body }),
+  );
+export const useSetPermissions = (id: string) =>
+  useAdminMutation((permissions: GrantablePermission[]) =>
+    api('put', '/api/v1/users/{id}/permissions', { path: { id }, body: { permissions } }),
+  );
+export const useSetUserEnabled = (id: string) =>
+  useAdminMutation((isEnabled: boolean) =>
+    isEnabled
+      ? api('post', '/api/v1/users/{id}/enable', { path: { id } })
+      : api('post', '/api/v1/users/{id}/disable', { path: { id } }),
+  );
+export const useCreateCredentialLink = (id: string) =>
+  useAdminMutation(() => api('post', '/api/v1/users/{id}/credential-link', { path: { id } }));
+
+/** Creates it without an id. */
+export const useSaveTeam = (id?: string) =>
+  useAdminMutation((name: string) =>
+    id
+      ? api('patch', '/api/v1/teams/{id}', { path: { id }, body: { name } })
+      : api('post', '/api/v1/teams', { body: { name } }),
+  );
+export const useSetTeamArchived = (id: string) =>
+  useAdminMutation((isArchived: boolean) =>
+    isArchived
+      ? api('post', '/api/v1/teams/{id}/archive', { path: { id } })
+      : api('post', '/api/v1/teams/{id}/unarchive', { path: { id } }),
+  );
+/** Null takes the person out of the team. */
+export const useSetTeamMember = () =>
+  useAdminMutation(
+    ({
+      teamId,
+      userId,
+      isManager,
+    }: {
+      teamId: string;
+      userId: string;
+      isManager: boolean | null;
+    }) => {
+      const path = { id: teamId, userId };
+      return isManager === null
+        ? api('delete', '/api/v1/teams/{id}/members/{userId}', { path })
+        : api('put', '/api/v1/teams/{id}/members/{userId}', { path, body: { isManager } });
+    },
+  );
+
+export const useSaveCategory = (id?: string) =>
+  useAdminMutation((name: string) =>
+    id
+      ? api('patch', '/api/v1/categories/{id}', { path: { id }, body: { name } })
+      : api('post', '/api/v1/categories', { body: { name } }),
+  );
+export const useSetCategoryArchived = (id: string) =>
+  useAdminMutation((isArchived: boolean) =>
+    isArchived
+      ? api('post', '/api/v1/categories/{id}/archive', { path: { id } })
+      : api('post', '/api/v1/categories/{id}/unarchive', { path: { id } }),
+  );
+
+/** The team of a budget never changes. */
+export const useSaveBudget = (id?: string) =>
+  useAdminMutation(({ teamId, ...changes }: BudgetInput) =>
+    id
+      ? api('patch', '/api/v1/budgets/{id}', { path: { id }, body: changes })
+      : api('post', '/api/v1/budgets', { body: { ...changes, teamId } }),
+  );
+export const useDeleteBudget = (id: string) =>
+  useAdminMutation(() => api('delete', '/api/v1/budgets/{id}', { path: { id } }));
+
+export const useCreateForm = () =>
+  useAdminMutation((body: { name: string; requestType: RequestType; copyFromId?: string }) =>
+    api('post', '/api/v1/forms', { body }),
+  );
+export const useUpdateForm = (id: string) =>
+  useAdminMutation((body: { name: string; isActive: boolean; categoryIds?: string[] }) =>
+    api('patch', '/api/v1/forms/{id}', { path: { id }, body }),
+  );
+export const usePublishForm = (id: string) =>
+  useAdminMutation((body: { baseVersion: number; fields: FormField[] }) =>
+    api('post', '/api/v1/forms/{id}/versions', { path: { id }, body }),
+  );
+
+export const useSaveApprovalRule = (id?: string) =>
+  useAdminMutation((body: ApprovalRuleInput) =>
+    id
+      ? api('put', '/api/v1/approval-rules/{id}', { path: { id }, body })
+      : api('post', '/api/v1/approval-rules', { body }),
+  );
+export const useDeleteApprovalRule = (id: string) =>
+  useAdminMutation(() => api('delete', '/api/v1/approval-rules/{id}', { path: { id } }));
+export const useReorderApprovalRules = () =>
+  useAdminMutation((ids: string[]) =>
+    api('put', '/api/v1/approval-rules/order', { body: { ids } }),
+  );

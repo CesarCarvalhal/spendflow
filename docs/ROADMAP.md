@@ -41,8 +41,6 @@ Queda para su fase, y la interfaz no muestra botones que aún no funcionen:
 
 | Qué falta | Fase |
 | --- | --- |
-| Decidir, comentar y bandeja de pendientes | 4 |
-| Editar usuarios, equipos, presupuestos y configuración | 6 |
 | Selector de perfiles | 7 |
 
 ## Fase 2 · Backend y base de datos
@@ -73,7 +71,7 @@ Cancelar una compra ya aprobada, que libera presupuesto, se hizo en la fase 5.
 **Estado (26-12-2026):** implementada y probada en local. Revisado a mano: aprobar, devolver, corregir y reenviar en una segunda ronda, comentar, decisión sobre una solicitud que ya había cambiado y bandeja de responsable, finanzas y administración.
 
 - Pasos en orden, devolución, rechazo, comentarios, historial, bandeja de pendientes y control de concurrencia.
-- Las reglas son datos de cada empresa, pero cambiarlas desde la aplicación es de la fase 6.
+- Las reglas son datos de cada empresa; se cambian desde la aplicación desde la fase 6.
 
 Lo que toca al presupuesto al decidir se hizo en la fase 5. Las solicitudes aprobadas antes de ella no tienen movimientos.
 
@@ -84,13 +82,19 @@ Lo que toca al presupuesto al decidir se hizo en la fase 5. Las solicitudes apro
 **Estado (26-12-2026):** implementada y probada en local. Revisado a mano: exceso autorizado, paso de finanzas añadido al faltar más dinero, cierre y cancelación de compras, aviso de consumo y gráficos en móvil y escritorio.
 
 - Movimientos, reservas, gastos vinculados, cierre y cancelación de compras, alertas y gráficos.
-- Crear y editar presupuestos funciona en la API; sus pantallas y las de los umbrales son de la fase 6.
+- Las pantallas para crear y editar presupuestos y umbrales se hicieron en la fase 6.
 
 **Hecho cuando:** las pruebas de concurrencia no permiten gastar dos veces el mismo dinero.
 
 ## Fase 6 · Administración y editor visual
 
+**Estado (27-12-2026):** implementada y probada en local. Revisado a mano: duplicar un formulario, ordenar campos con ratón y teclado, corregir errores, publicar, conflicto con otra persona, crear, ordenar y borrar reglas, permisos, equipos y presupuestos, en móvil y escritorio.
+
 - Usuarios, equipos, constructor de formularios con versiones, reglas y presupuestos.
+- Los equipos se administran en Equipo y los presupuestos en Presupuestos, donde ya se consultan; el resto, en Configuración.
+- La auditoría se filtra por asunto y persona.
+
+Limitaciones: el editor no guarda borradores ni muestra versiones anteriores, que sí devuelve la API; el tipo de un campo no se cambia, se quita y se añade otro; los formularios se desactivan, no se borran.
 
 **Hecho cuando:** publicar un formulario o cambiar una regla no altera solicitudes ya enviadas.
 

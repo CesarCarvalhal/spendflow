@@ -46,6 +46,8 @@ Aprobadas el 26-12-2026 **[D-8]**:
 
 Con la fase 5 se añadió `recharts` **[D-15]**, la librería de gráficos de shadcn/ui. Solo se descarga al abrir el detalle de un presupuesto.
 
+Con la fase 6 se añadió `@dnd-kit` (`core`, `sortable` y `utilities`), que pide el plan maestro, para ordenar campos, opciones, reglas y pasos con ratón, dedo o teclado. Solo se descarga en administración.
+
 shadcn/ui, que sí está en el plan, añade `radix-ui`, `lucide-react`, `class-variance-authority`, `cn`, `tw-animate-css`, `shadcn` (estilos) y la fuente Geist.
 
 Las contraseñas usan `scrypt`, incluido en Node: no añade dependencias.
@@ -169,6 +171,7 @@ Las pocas tablas globales están en [DATABASE.md](DATABASE.md#tablas-globales).
 | Tipos del frontend | Generados desde Swagger |
 | Ayuda inmediata en formularios | Zod en `web`, tipado contra los tipos generados |
 | Campos personalizados | Un único esquema Zod construido en `packages/shared` (`checkCustomValues`), usado en ambos lados |
+| Definición de un formulario | `checkFormDefinition`, en `packages/shared`: la usan el editor y la API al publicar |
 | Reglas de negocio | **Solo** en la API |
 
 Queda una duplicación consciente: longitudes y obligatoriedad existen en el DTO y en Zod. Es el precio de usar `class-validator` y Zod a la vez. NestJS 12 admite validar con esquemas estándar, lo que permitiría usar solo Zod, pero se decidió mantener ambos. **[D-10]**

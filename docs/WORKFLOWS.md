@@ -51,7 +51,8 @@ Una regla tiene condiciones y una lista ordenada de pasos.
 - Se evalúan por prioridad y **se aplica solo la primera que coincide**.
 - Cada empresa tiene una regla por defecto, sin condiciones, siempre la última, que no se puede borrar ni desactivar. Sus pasos sí se editan.
 - Una regla tiene entre 1 y 5 pasos, de tipo `TEAM_MANAGER`, `SPECIFIC_USER` o `FINANCE`.
-- `TEAM_MANAGER` y `FINANCE` aparecen como máximo una vez, en cualquier posición. Se puede exigir, por ejemplo, Dirección después de Finanzas.
+- `TEAM_MANAGER` y `FINANCE` aparecen como máximo una vez, en cualquier posición, y la misma persona no puede estar en dos pasos. Se puede exigir, por ejemplo, Dirección después de Finanzas.
+- Una regla nueva se coloca después de las demás. Desactivada, se conserva pero no se aplica.
 - No hay aprobación automática en la primera versión.
 
 Ejemplo inicial:
@@ -227,6 +228,8 @@ Los movimientos nunca se editan ni se borran.
 ### Versiones
 
 - Publicar crea una **versión nueva e inmutable**; las solicitudes guardan con cuál se rellenaron.
+- Quien publica indica la versión que editaba. Si otra persona publicó antes, se rechaza y no se pisa su trabajo.
+- El editor no guarda borradores: avisa antes de salir con cambios sin publicar.
 - Guardar un borrador lo pasa a la versión vigente. Si cambia mientras tanto, enviar devuelve `FORM_OUTDATED` y la interfaz pide revisar.
 
 ### Campos
