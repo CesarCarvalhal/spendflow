@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { type FormField, maxFilesOf } from '@spendflow/shared';
 import { AppError, notFound } from '../../common/errors.js';
+import { attachmentLimits, Env } from '../../config/env.js';
 import { TenantDb, type TenantTx } from '../../database/tenant-db.js';
 import type { Attachment } from '../../generated/prisma/client.js';
 import type { Principal } from '../auth/principal.js';
@@ -8,8 +9,6 @@ import { detectMimeType } from './file-type.js';
 import { assertCan, lockVisibleRequest, visibleRequests } from './request-access.js';
 import type { RequestAttachmentDto } from './requests.dto.js';
 import { StorageService } from './storage.service.js';
-
-const MAX_FILES = 10;
 
 export interface UploadedDocument {
   originalname: string;
@@ -19,11 +18,15 @@ export interface UploadedDocument {
 @Injectable()
 export class AttachmentsService {
   private readonly logger = new Logger(AttachmentsService.name);
+  private readonly limits: ReturnType<typeof attachmentLimits>;
 
   constructor(
     private readonly db: TenantDb,
     private readonly storage: StorageService,
-  ) {}
+    env: Env,
+  ) {
+    this.limits = attachmentLimits(env);
+  }
 
   async add(
     user: Principal,
@@ -32,6 +35,9 @@ export class AttachmentsService {
     fieldKey: string | null,
   ): Promise<RequestAttachmentDto> {
     const { tenantId, userId } = user;
+    if (file.buffer.length > this.limits.maxFileMb * 1024 * 1024) {
+      throw new AppError('FILE_TOO_LARGE', 'The file is too large.');
+    }
     const fileName = toSafeName(file.originalname);
     const mimeType = detectMimeType(fileName, file.buffer);
     if (!mimeType) {
@@ -106,7 +112,8 @@ export class AttachmentsService {
       where: { tenantId, requestId },
       select: { fieldKey: true },
     });
-    let limit = MAX_FILES;
+    const { maxFiles } = this.limits;
+    let limit = maxFiles;
     if (fieldKey !== null) {
       const { fields } = await tx.formVersion.findUniqueOrThrow({
         where: { tenantId_id: { tenantId, id: request.formVersionId } },
@@ -118,7 +125,7 @@ export class AttachmentsService {
       limit = maxFilesOf(field);
     }
     const inField = attached.filter((file) => file.fieldKey === fieldKey).length;
-    if (attached.length >= MAX_FILES || (fieldKey !== null && inField >= limit)) {
+    if (attached.length >= maxFiles || (fieldKey !== null && inField >= limit)) {
       throw invalid('file', 'max');
     }
   }

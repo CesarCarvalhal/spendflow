@@ -73,7 +73,7 @@ spendflow/
 │  │  │  │  ├─ budgets/
 │  │  │  │  ├─ notifications/
 │  │  │  │  ├─ audit/
-│  │  │  │  └─ demo/
+│  │  │  │  └─ demo/           # Acme Technologies y sesiones de demo
 │  │  │  ├─ cli/               # alta de empresas y datos de ejemplo
 │  │  │  └─ main.ts
 │  │  └─ test/                 # integración con PostgreSQL real
@@ -82,7 +82,7 @@ spendflow/
 │        ├─ app/               # rutas, proveedores, layout
 │        ├─ components/ui/     # shadcn/ui
 │        ├─ components/shared/ # piezas propias: estados, listas, barras
-│        ├─ features/          # auth, overview, requests, budgets, team, settings
+│        ├─ features/          # auth, demo, overview, requests, budgets, team, settings
 │        └─ lib/               # cliente de la API, hooks de datos, formato, textos
 ├─ packages/
 │  └─ shared/                  # enums, permisos por rol, campos personalizados
@@ -218,13 +218,21 @@ Cada visitante obtiene una empresa ficticia nueva con datos de ejemplo. Entre vi
 
 ### Garantías
 
-1. `DEMO_MODE` está desactivado por defecto. Sin él, el módulo no se carga y sus rutas dan `404`.
+1. `DEMO_MODE` está desactivado por defecto. Sin él, el módulo no se carga y sus rutas dan `404`. Con él, `DemoModule` envuelve a `AppModule`.
 2. La demo se despliega **aparte**, con su propia base de datos.
-3. Con `DEMO_MODE` activo, la API no arranca si encuentra una empresa que no sea demo.
+3. Con `DEMO_MODE` activo, la API no arranca si encuentra una empresa que no sea demo, ni permite crearla.
 4. El cambio de usuario exige sesión demo, empresa demo y que el destino pertenezca a ella.
-5. Los usuarios demo no tienen contraseña: no pueden entrar por el acceso normal.
+5. Los usuarios demo no tienen contraseña y nadie puede ponérsela: el acceso normal y los enlaces de invitación están cerrados.
 6. El borrado usa una función de base de datos que solo admite empresas demo.
 7. Hay límites por IP al crear demos y límites menores de archivos (5 de 2 MB por solicitud).
+
+La sesión caduca con su empresa. Las siete tienen prueba en `test/demo.spec.ts`, junto con los tres recorridos de la guía.
+
+**Límite conocido:** el control por IP vive en memoria y detrás de un proxy hay que indicarle cuál es la IP real. Se configura al desplegar, en la fase 8.
+
+### Guía
+
+La barra superior muestra quién eres, el paso siguiente y el botón para restaurar. Los textos están en `features/demo/scenarios.ts`; el avance sale del estado real de cada solicitud, así que la guía responde también si alguien se sale del recorrido.
 
 ## Frontend
 

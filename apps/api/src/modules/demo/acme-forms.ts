@@ -1,5 +1,5 @@
 import type { FormField } from '@spendflow/shared';
-import type { RequestType } from '../generated/prisma/enums.js';
+import type { RequestType } from '../../generated/prisma/enums.js';
 
 type FieldSeed = Pick<FormField, 'key' | 'type' | 'label'> & Partial<FormField>;
 

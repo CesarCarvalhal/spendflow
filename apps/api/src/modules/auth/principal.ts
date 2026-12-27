@@ -10,6 +10,7 @@ export interface Principal {
   role: Role;
   permissions: ReadonlySet<Permission>;
   requestId: string;
+  isDemo: boolean;
 }
 
 export const CurrentUser = createParamDecorator((_: unknown, context: ExecutionContext) => {

@@ -30,6 +30,11 @@ export class StorageService {
     await rm(this.pathOf(key), { force: true });
   }
 
+  /** Every file of one company. */
+  async removeAll(tenantId: string): Promise<void> {
+    await rm(this.pathOf(tenantId), { recursive: true, force: true });
+  }
+
   private pathOf(key: string): string {
     return resolve(this.root, key);
   }

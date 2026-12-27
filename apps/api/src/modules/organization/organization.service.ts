@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Env } from '../../config/env.js';
 import { TenantDb, type TenantTx } from '../../database/tenant-db.js';
 import type { Tenant } from '../../generated/prisma/client.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -11,6 +12,8 @@ export interface NewOrganization {
   name: string;
   currency: string;
   admin: { name: string; email: string };
+  /** Makes it a demo, which is deleted some time after this. */
+  demoExpiresAt?: Date;
 }
 
 const toDto = ({ id, name, currency, budgetAlertThresholds }: Tenant): OrganizationDto => ({
@@ -26,6 +29,7 @@ export class OrganizationService {
     private readonly db: TenantDb,
     private readonly accounts: AccountsService,
     private readonly audit: AuditService,
+    private readonly env: Env,
   ) {}
 
   get({ tenantId }: Principal): Promise<OrganizationDto> {
@@ -57,9 +61,14 @@ export class OrganizationService {
    * A company with what it needs to work: an invited admin, one form per request type and a
    * default approval rule. `tx` must already belong to the new id. Returns the admin's id.
    */
-  async create(tx: TenantTx, { id, name, currency, admin }: NewOrganization): Promise<string> {
+  async create(
+    tx: TenantTx,
+    { id, name, currency, admin, demoExpiresAt }: NewOrganization,
+  ): Promise<string> {
+    const isDemo = demoExpiresAt !== undefined;
+    if (this.env.DEMO_MODE && !isDemo) throw new Error('A demo database only admits demos');
     const tenantId = id;
-    await tx.tenant.create({ data: { id, name, currency } });
+    await tx.tenant.create({ data: { id, name, currency, isDemo, demoExpiresAt } });
     const adminId = await this.accounts.findOrCreate(tx, admin.email);
     await tx.membership.create({
       data: { tenantId, userId: adminId, name: admin.name, email: admin.email, role: 'ADMIN' },

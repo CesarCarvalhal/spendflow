@@ -300,7 +300,15 @@ La aplicación no tiene permiso para modificar `tenants.is_demo`.
 
 Sin contexto no se devuelve ninguna fila. El alta de una empresa fija antes su nuevo identificador como contexto.
 
-- **Fase 7:** el borrado de demos usará una función `SECURITY DEFINER`, con `search_path` fijo, que comprueba `is_demo` antes de eliminar.
+La demo necesita tres cosas que ese usuario no puede hacer. Las hacen funciones `SECURITY DEFINER`, con `search_path` fijo, que solo él puede ejecutar:
+
+| Función | Qué hace |
+| --- | --- |
+| `has_real_companies()` | Dice si hay alguna empresa que no sea demo |
+| `delete_demo(uuid)` | Borra una empresa demo entera. Falla si no es demo |
+| `delete_expired_demos(integer)` | Borra como máximo ese número de demos caducadas y devuelve sus identificadores |
+
+Una tabla de empresa nueva hay que añadirla a `delete_demo`; si se olvida, falla una prueba.
 
 ## Índices principales
 
@@ -323,7 +331,7 @@ Sin contexto no se devuelve ninguna fila. El alta de una empresa fija antes su n
 
 ## SQL fuera de Prisma
 
-RLS, privilegios, restricciones `CHECK` y de exclusión, índices parciales y, en la fase 7, la función de borrado se escriben a mano en las migraciones. Prisma los ignora al comparar el esquema, pero hay que revisar cada migración generada. Un test falla si una tabla nueva no tiene RLS.
+RLS, privilegios, restricciones `CHECK` y de exclusión, índices parciales y las funciones de la demo se escriben a mano en las migraciones. Prisma los ignora al comparar el esquema, pero hay que revisar cada migración generada. Un test falla si una tabla nueva no tiene RLS.
 
 ## Borrado y conservación
 

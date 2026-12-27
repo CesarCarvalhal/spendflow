@@ -1,6 +1,151 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/demo/sessions": {
+      "post": {
+        "operationId": "DemoController_start",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/v1/demo": {
+      "get": {
+        "operationId": "DemoController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/v1/demo/switch-user": {
+      "post": {
+        "operationId": "DemoController_switchUser",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchDemoUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/v1/demo/reset": {
+      "post": {
+        "operationId": "DemoController_reset",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/v1/demo/sample-invoice": {
+      "get": {
+        "operationId": "DemoController_getSampleInvoice",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "demo"
+        ]
+      }
+    },
     "/api/v1/config": {
       "get": {
         "operationId": "ConfigController_getConfig",
@@ -3372,15 +3517,152 @@
       }
     },
     "schemas": {
+      "Role": {
+        "type": "string",
+        "enum": [
+          "EMPLOYEE",
+          "MANAGER",
+          "ADMIN"
+        ]
+      },
+      "DemoUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "enum": [
+              "ana",
+              "carlos",
+              "marta",
+              "laura"
+            ]
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "key",
+          "role"
+        ]
+      },
+      "RequestStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "PENDING_APPROVAL",
+          "RETURNED",
+          "APPROVED",
+          "REJECTED",
+          "CANCELLED",
+          "CLOSED"
+        ]
+      },
+      "DemoScenarioDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "laptop",
+              "taxi",
+              "trip"
+            ]
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestStatus"
+              }
+            ]
+          },
+          "approvedSteps": {
+            "type": "number",
+            "description": "In the current round."
+          }
+        },
+        "required": [
+          "key",
+          "requestId",
+          "status",
+          "approvedSteps"
+        ]
+      },
+      "DemoDto": {
+        "type": "object",
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "users": {
+            "description": "People the visitor can act as.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoUserDto"
+            }
+          },
+          "scenarios": {
+            "description": "How far each guided story has gone.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemoScenarioDto"
+            }
+          }
+        },
+        "required": [
+          "expiresAt",
+          "users",
+          "scenarios"
+        ]
+      },
+      "SwitchDemoUserDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "userId"
+        ]
+      },
       "PublicConfigDto": {
         "type": "object",
         "properties": {
           "demoMode": {
             "type": "boolean"
+          },
+          "maxFiles": {
+            "type": "number",
+            "description": "Attachments per request."
+          },
+          "maxFileMb": {
+            "type": "number"
           }
         },
         "required": [
-          "demoMode"
+          "demoMode",
+          "maxFiles",
+          "maxFileMb"
         ]
       },
       "RefDto": {
@@ -3397,18 +3679,6 @@
         "required": [
           "id",
           "name"
-        ]
-      },
-      "RequestStatus": {
-        "type": "string",
-        "enum": [
-          "DRAFT",
-          "PENDING_APPROVAL",
-          "RETURNED",
-          "APPROVED",
-          "REJECTED",
-          "CANCELLED",
-          "CLOSED"
         ]
       },
       "AuditEventDto": {
@@ -3541,14 +3811,6 @@
           "id",
           "name",
           "email"
-        ]
-      },
-      "Role": {
-        "type": "string",
-        "enum": [
-          "EMPLOYEE",
-          "MANAGER",
-          "ADMIN"
         ]
       },
       "Permission": {
@@ -6089,6 +6351,7 @@
           "UNAUTHENTICATED",
           "INVALID_CREDENTIALS",
           "FORBIDDEN",
+          "NOT_IN_DEMO",
           "SELF_APPROVAL_FORBIDDEN",
           "DUPLICATE_APPROVER",
           "NOT_FOUND",

@@ -4,6 +4,86 @@
  */
 
 export interface paths {
+    "/api/v1/demo/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DemoController_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DemoController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demo/switch-user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DemoController_switchUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demo/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DemoController_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demo/sample-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DemoController_getSampleInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config": {
         parameters: {
             query?: never;
@@ -856,16 +936,50 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        Role: "EMPLOYEE" | "MANAGER" | "ADMIN";
+        DemoUserDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            key: "ana" | "carlos" | "marta" | "laura";
+            role: components["schemas"]["Role"];
+        };
+        /** @enum {string} */
+        RequestStatus: "DRAFT" | "PENDING_APPROVAL" | "RETURNED" | "APPROVED" | "REJECTED" | "CANCELLED" | "CLOSED";
+        DemoScenarioDto: {
+            /** @enum {string} */
+            key: "laptop" | "taxi" | "trip";
+            /** Format: uuid */
+            requestId: string;
+            status: components["schemas"]["RequestStatus"];
+            /** @description In the current round. */
+            approvedSteps: number;
+        };
+        DemoDto: {
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description People the visitor can act as. */
+            users: components["schemas"]["DemoUserDto"][];
+            /** @description How far each guided story has gone. */
+            scenarios: components["schemas"]["DemoScenarioDto"][];
+        };
+        SwitchDemoUserDto: {
+            /** Format: uuid */
+            userId: string;
+        };
         PublicConfigDto: {
             demoMode: boolean;
+            /** @description Attachments per request. */
+            maxFiles: number;
+            maxFileMb: number;
         };
         RefDto: {
             /** Format: uuid */
             id: string;
             name: string;
         };
-        /** @enum {string} */
-        RequestStatus: "DRAFT" | "PENDING_APPROVAL" | "RETURNED" | "APPROVED" | "REJECTED" | "CANCELLED" | "CLOSED";
         AuditEventDto: {
             /** Format: uuid */
             id: string;
@@ -901,8 +1015,6 @@ export interface components {
             name: string;
             email: string;
         };
-        /** @enum {string} */
-        Role: "EMPLOYEE" | "MANAGER" | "ADMIN";
         /** @enum {string} */
         Permission: "requests.create" | "requests.decide" | "finance.review" | "budgets.manage" | "org.manage" | "settings.manage" | "audit.read";
         SessionOrganizationDto: {
@@ -1601,7 +1713,7 @@ export interface components {
             count: number;
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_ERROR" | "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "FORBIDDEN" | "SELF_APPROVAL_FORBIDDEN" | "DUPLICATE_APPROVER" | "NOT_FOUND" | "VERSION_CONFLICT" | "INVALID_TRANSITION" | "FORM_OUTDATED" | "BUDGET_NOT_FOUND" | "BUDGET_EXCEEDED" | "BUDGET_OVERLAP" | "BUDGET_IN_USE" | "PURCHASE_NOT_AVAILABLE" | "PURCHASE_HAS_PENDING_EXPENSES" | "PURCHASE_HAS_EXPENSES" | "ACCOUNT_SHARED" | "LAST_ADMIN" | "DEFAULT_REQUIRED" | "DUPLICATE_VALUE" | "TOKEN_EXPIRED" | "FILE_TOO_LARGE" | "UNSUPPORTED_FILE_TYPE" | "RATE_LIMITED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_ERROR" | "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "FORBIDDEN" | "NOT_IN_DEMO" | "SELF_APPROVAL_FORBIDDEN" | "DUPLICATE_APPROVER" | "NOT_FOUND" | "VERSION_CONFLICT" | "INVALID_TRANSITION" | "FORM_OUTDATED" | "BUDGET_NOT_FOUND" | "BUDGET_EXCEEDED" | "BUDGET_OVERLAP" | "BUDGET_IN_USE" | "PURCHASE_NOT_AVAILABLE" | "PURCHASE_HAS_PENDING_EXPENSES" | "PURCHASE_HAS_EXPENSES" | "ACCOUNT_SHARED" | "LAST_ADMIN" | "DEFAULT_REQUIRED" | "DUPLICATE_VALUE" | "TOKEN_EXPIRED" | "FILE_TOO_LARGE" | "UNSUPPORTED_FILE_TYPE" | "RATE_LIMITED" | "INTERNAL_ERROR";
         FieldErrorDto: {
             /** @example email */
             path: string;
@@ -1629,6 +1741,144 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    DemoController_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    DemoController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoDto"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    DemoController_switchUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchDemoUserDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    DemoController_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    DemoController_getSampleInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
     ConfigController_getConfig: {
         parameters: {
             query?: never;

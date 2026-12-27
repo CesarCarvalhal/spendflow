@@ -6,6 +6,7 @@ type Schemas = components['schemas'];
 export type Session = Schemas['SessionDto'];
 
 export type RequestType = Schemas['RequestType'];
+export type Demo = Schemas['DemoDto'];
 export type RequestStatus = Schemas['RequestStatus'];
 export type RequestSummary = Schemas['RequestSummaryDto'];
 export type RequestDetail = Schemas['RequestDetailDto'];

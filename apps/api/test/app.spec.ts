@@ -21,7 +21,7 @@ afterAll(() => app.close());
 test('exposes the public configuration', async () => {
   const response = await fetch(`${url}/api/v1/config`);
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ demoMode: false });
+  expect(await response.json()).toEqual({ demoMode: false, maxFiles: 10, maxFileMb: 10 });
 });
 
 test('is ready when the database answers', async () => {

@@ -2,19 +2,23 @@ import { Download, Paperclip, Upload, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { errorMessage } from '@/lib/api/error-message';
-import { attachmentUrl, useRemoveAttachment, useUploadAttachment } from '@/lib/api/hooks';
+import {
+  attachmentUrl,
+  useConfig,
+  useRemoveAttachment,
+  useUploadAttachment,
+} from '@/lib/api/hooks';
 import type { Attachment } from '@/lib/api/types';
 import { formatFileSize } from '@/lib/format';
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
 
 /** Avoids sending what the API is going to reject. */
-export function fileProblem({ name, size }: Pick<File, 'name' | 'size'>): string | null {
+function fileProblem({ name, size }: File, maxMb: number): string | null {
   if (!EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension))) {
     return 'Solo se admiten PDF, JPG, PNG y WebP.';
   }
-  return size > MAX_FILE_BYTES ? 'Cada archivo puede ocupar hasta 10 MB.' : null;
+  return size > maxMb * 1024 * 1024 ? `Cada archivo puede ocupar hasta ${maxMb} MB.` : null;
 }
 
 export function AttachmentLinks({ requestId, files }: { requestId: string; files: Attachment[] }) {
@@ -60,6 +64,7 @@ export function AttachmentField({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const problemsId = useId();
+  const { maxFileMb } = useConfig();
   const [problems, setProblems] = useState<string[]>([]);
   const upload = useUploadAttachment(requestId, fieldKey);
   const remove = useRemoveAttachment(requestId);
@@ -72,7 +77,8 @@ export function AttachmentField({
     setProblems(found);
     for (const file of chosen.slice(0, room)) {
       const problem =
-        fileProblem(file) ?? (await upload.mutateAsync(file).then(() => null, errorMessage));
+        fileProblem(file, maxFileMb) ??
+        (await upload.mutateAsync(file).then(() => null, errorMessage));
       if (problem) found.push(`${file.name}: ${problem}`);
       setProblems([...found]);
     }

@@ -37,12 +37,6 @@ También se comprobó que Prisma no detecta como diferencia el SQL manual (RLS y
 
 **Hecho cuando:** los tres perfiles recorren todas las rutas en móvil y escritorio, con estados de carga, vacío y error.
 
-Queda para su fase, y la interfaz no muestra botones que aún no funcionen:
-
-| Qué falta | Fase |
-| --- | --- |
-| Selector de perfiles | 7 |
-
 ## Fase 2 · Backend y base de datos
 
 **Estado (26-12-2026):** implementada y probada en local. Es solo de API; la web se conectó en la fase 3.
@@ -100,7 +94,10 @@ Limitaciones: el editor no guarda borradores ni muestra versiones anteriores, qu
 
 ## Fase 7 · Demo
 
+**Estado (27-12-2026):** implementada y probada en local. Revisado a mano: los tres recorridos completos, cambio de persona con teclado, enlaces cerrados y restauración, en móvil y escritorio.
+
 - Acme Technologies, sus usuarios y escenarios, selector de usuario y restauración.
+- Guía con tres recorridos: compra de un portátil, gasto de viaje y solicitud devuelta.
 
 **Hecho cuando:** las siete garantías de [ARCHITECTURE.md](ARCHITECTURE.md#garantías) tienen prueba.
 

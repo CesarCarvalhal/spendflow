@@ -6,6 +6,7 @@ const MESSAGES: Partial<Record<NonNullable<ApiError['code']>, string>> = {
   FORBIDDEN: 'No tienes permiso para hacer esto.',
   SELF_APPROVAL_FORBIDDEN: 'No puedes decidir sobre tu propia solicitud.',
   DUPLICATE_APPROVER: 'Ya has decidido otro paso: este le corresponde a otra persona.',
+  NOT_IN_DEMO: 'En la demo no hay contraseñas, así que los enlaces de acceso no se pueden usar.',
   NOT_FOUND: 'Ya no existe o has dejado de tener acceso.',
   RATE_LIMITED: 'Demasiados intentos seguidos. Espera un minuto y vuelve a probar.',
   VERSION_CONFLICT:
@@ -18,7 +19,7 @@ const MESSAGES: Partial<Record<NonNullable<ApiError['code']>, string>> = {
   BUDGET_OVERLAP: 'El equipo ya tiene un presupuesto en esas fechas.',
   BUDGET_IN_USE:
     'Ya tiene movimientos: no se puede borrar, ni cambiar sus fechas, ni bajar de lo comprometido y consumido.',
-  FILE_TOO_LARGE: 'Cada archivo puede ocupar hasta 10 MB.',
+  FILE_TOO_LARGE: 'El archivo ocupa demasiado.',
   UNSUPPORTED_FILE_TYPE: 'El contenido no es un PDF, JPG, PNG o WebP válido.',
   BUDGET_NOT_FOUND: 'No hay presupuesto para esa fecha. Créalo antes de aprobar.',
   BUDGET_EXCEEDED:

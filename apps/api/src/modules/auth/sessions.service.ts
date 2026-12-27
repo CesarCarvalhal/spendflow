@@ -53,11 +53,20 @@ export class SessionsService {
       role: membership.role,
       permissions: effectivePermissions(membership.role, granted),
       requestId,
+      isDemo: session.isDemo,
     };
   }
 
-  /** `tx` must belong to `tenantId`. Returns the token for the cookie; only its hash is stored. */
-  async open(tx: TenantTx, tenantId: string, userId: string): Promise<string> {
+  /**
+   * `tx` must belong to `tenantId`. Returns the token for the cookie; only its hash is stored.
+   * With `demoExpiresAt` it is a demo session, which ends with its company.
+   */
+  async open(
+    tx: TenantTx,
+    tenantId: string,
+    userId: string,
+    demoExpiresAt?: Date,
+  ): Promise<string> {
     const token = newToken();
     const now = new Date();
     await tx.session.deleteMany({ where: { userId, expiresAt: { lte: now } } });
@@ -66,7 +75,8 @@ export class SessionsService {
         tokenHash: hashToken(token),
         tenantId,
         userId,
-        expiresAt: new Date(now.getTime() + SESSION_MAX_AGE_MS),
+        isDemo: demoExpiresAt !== undefined,
+        expiresAt: demoExpiresAt ?? new Date(now.getTime() + SESSION_MAX_AGE_MS),
       },
     });
     await tx.membership.update({

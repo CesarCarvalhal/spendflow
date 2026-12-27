@@ -2,11 +2,11 @@ import { Suspense } from 'react';
 import { createBrowserRouter, Outlet } from 'react-router';
 import { ErrorState } from '@/components/shared/states';
 import { InvitePage } from '@/features/auth/invite-page';
-import { LoginPage } from '@/features/auth/login-page';
 import { OverviewPage } from '@/features/overview/overview-page';
 import { PendingPage } from '@/features/requests/pending-page';
 import { RequestPage } from '@/features/requests/request-page';
 import { RequestsPage } from '@/features/requests/requests-page';
+import { EntryPage } from './entry-page';
 import { NotFoundPage, RequireAnyPermission } from './guards';
 import { AppLayout } from './layout/app-layout';
 
@@ -24,7 +24,7 @@ export const router = createBrowserRouter([
     ),
     errorElement,
     children: [
-      { path: 'login', element: <LoginPage /> },
+      { path: 'login', element: <EntryPage /> },
       { path: 'invite', element: <InvitePage /> },
     ],
   },

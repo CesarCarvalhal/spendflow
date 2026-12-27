@@ -48,7 +48,7 @@ describe('requests', () => {
     expect(unique(carlos!.map(({ team }) => team.name))).toEqual(['Ingeniería', 'Marketing']);
     expect(carlos!.map(({ status }) => status)).not.toContain('DRAFT');
 
-    expect(marta!).toHaveLength(laura!.length - 1);
+    expect(marta!).toHaveLength(laura!.length - 2);
     expect(marta!.map(({ status }) => status)).not.toContain('DRAFT');
     expect(unique(laura!.map(({ team }) => team.name))).toHaveLength(3);
     expect(nuria).toEqual([]);
@@ -72,15 +72,15 @@ describe('requests', () => {
   });
 
   test('a step assigned by name gives access to that request only', async () => {
-    const [laptop] = await all(as.laura, '&search=portátil');
+    const [booth] = await all(as.laura, '&search=cabina');
     const { body: admin } = await as.laura.get('/auth/me');
-    const { body: detail } = await as.laura.get(`/requests/${laptop?.id}`);
+    const { body: detail } = await as.laura.get(`/requests/${booth?.id}`);
     expect(detail.steps.at(-1).assignee.id).toBe(admin.user.id);
 
-    // Diego has nothing to do with the laptop until a step carries his name.
+    // Diego has nothing to do with the booth until a step carries his name.
     const diego = await signIn(server, `diego@${domain}`, SAMPLE_PASSWORD);
     const { body: me } = await diego.get('/auth/me');
-    expect((await diego.get(`/requests/${laptop?.id}`)).status).toBe(404);
+    expect((await diego.get(`/requests/${booth?.id}`)).status).toBe(404);
     const before = (await all(diego)).length;
     await server.db.run(admin.organization.id, (tx) =>
       tx.approvalStep.update({
@@ -88,7 +88,7 @@ describe('requests', () => {
         data: { assigneeId: me.user.id },
       }),
     );
-    expect((await diego.get(`/requests/${laptop?.id}`)).status).toBe(200);
+    expect((await diego.get(`/requests/${booth?.id}`)).status).toBe(200);
     expect(await all(diego)).toHaveLength(before + 1);
   });
 

@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { AuthLayout } from '@/components/shared/auth-layout';
 import { FormField } from '@/components/shared/form-field';
 import { ErrorState, LoadingRows } from '@/components/shared/states';
 import { Button } from '@/components/ui/button';
@@ -7,7 +8,6 @@ import { Input } from '@/components/ui/input';
 import { ApiError, hasCode } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/error-message';
 import { useAcceptInvitation, useInvitation } from '@/lib/api/hooks';
-import { AuthLayout } from './auth-layout';
 
 const MIN_LENGTH = 12;
 
@@ -33,7 +33,11 @@ export function InvitePage() {
     return (
       <AuthLayout
         title="Este enlace ya no sirve"
-        description="Ha caducado, ya se usó o está incompleto. Pide uno nuevo a quien administra tu empresa."
+        description={
+          hasCode(invitation.error, 'NOT_IN_DEMO')
+            ? errorMessage(invitation.error)
+            : 'Ha caducado, ya se usó o está incompleto. Pide uno nuevo a quien administra tu empresa.'
+        }
       >
         <Button asChild variant="outline" size="lg" className="w-full">
           <Link to="/login">Ir a la entrada</Link>

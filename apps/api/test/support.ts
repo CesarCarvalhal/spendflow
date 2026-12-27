@@ -5,9 +5,12 @@ import { ThrottlerGuard } from '@nestjs/throttler';
 import type { GrantablePermission, Role } from '@spendflow/shared';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.js';
+import { Env, loadEnv } from '../src/config/env.js';
 import { TenantDb } from '../src/database/tenant-db.js';
 import { AccountsService } from '../src/modules/auth/accounts.service.js';
 import { hashPassword } from '../src/modules/auth/secrets.js';
+import { DemoDatabaseCheck } from '../src/modules/demo/demo-database.check.js';
+import { DemoModule } from '../src/modules/demo/demo.module.js';
 import { OrganizationService } from '../src/modules/organization/organization.service.js';
 
 export const PASSWORD = 'a-long-test-password';
@@ -19,13 +22,33 @@ export interface TestApp {
   db: TenantDb;
 }
 
+interface StartOptions {
+  rateLimit?: boolean;
+  demo?: boolean;
+  /** The test database is full of real companies, so the demo would refuse to start. */
+  checkDatabase?: boolean;
+}
+
 /** The real application on a free port. Rate limits are off unless the test is about them. */
-export async function startApp({ rateLimit = false } = {}): Promise<TestApp> {
-  const builder = Test.createTestingModule({ imports: [AppModule] });
+export async function startApp({
+  rateLimit = false,
+  demo = false,
+  checkDatabase = false,
+}: StartOptions = {}): Promise<TestApp> {
+  const builder = Test.createTestingModule({ imports: [demo ? DemoModule : AppModule] });
+  if (demo) {
+    builder.overrideProvider(Env).useValue(loadEnv({ ...process.env, DEMO_MODE: 'true' }));
+    if (!checkDatabase) builder.overrideProvider(DemoDatabaseCheck).useValue({});
+  }
   if (!rateLimit) builder.overrideGuard(ThrottlerGuard).useValue({ canActivate: () => true });
   const app = (await builder.compile()).createNestApplication();
   configureApp(app);
-  await app.listen(0, '127.0.0.1');
+  try {
+    await app.listen(0, '127.0.0.1');
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
   return { app, url: await app.getUrl(), db: app.get(TenantDb) };
 }
 

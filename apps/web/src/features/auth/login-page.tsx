@@ -1,12 +1,12 @@
 import type { FormEvent } from 'react';
 import { Navigate, useLocation } from 'react-router';
+import { AuthLayout } from '@/components/shared/auth-layout';
 import { FormField } from '@/components/shared/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { hasCode } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/error-message';
 import { useLogin, useOptionalSession } from '@/lib/api/hooks';
-import { AuthLayout } from './auth-layout';
 
 export function LoginPage() {
   const session = useOptionalSession();

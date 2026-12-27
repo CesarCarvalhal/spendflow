@@ -3,9 +3,10 @@ import { NestFactory } from '@nestjs/core';
 import { SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 import { configureApp, createOpenApiDocument } from './app.js';
-import { Env } from './config/env.js';
+import { Env, loadEnv } from './config/env.js';
+import { DemoModule } from './modules/demo/demo.module.js';
 
-const app = await NestFactory.create(AppModule, {
+const app = await NestFactory.create(loadEnv(process.env).DEMO_MODE ? DemoModule : AppModule, {
   logger: new ConsoleLogger({ json: process.env.NODE_ENV === 'production' }),
 });
 configureApp(app);

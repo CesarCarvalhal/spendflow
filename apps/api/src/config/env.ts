@@ -35,6 +35,10 @@ export class Env {
   DEMO_MODE = false;
 }
 
+/** What one request admits. The demo is open to anyone, so it takes less. */
+export const attachmentLimits = ({ DEMO_MODE }: Env) =>
+  DEMO_MODE ? { maxFiles: 5, maxFileMb: 2 } : { maxFiles: 10, maxFileMb: 10 };
+
 export function loadEnv(source: NodeJS.ProcessEnv): Env {
   const env = plainToInstance(Env, { ...source }, { exposeDefaultValues: true });
   // The local defaults must never hide a missing variable in production.

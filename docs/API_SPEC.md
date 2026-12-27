@@ -1,8 +1,6 @@
 # SpendFlow · API REST
 
-El contrato de referencia es el OpenAPI generado (`apps/api/openapi.json`, visible en Swagger). Este documento explica las reglas y describe también lo que aún no existe.
-
-**Implementado (fases 2 a 6):** todo menos la demo, marcada con **[F7]**.
+El contrato de referencia es el OpenAPI generado (`apps/api/openapi.json`, visible en Swagger). Este documento explica las reglas. Todo lo que describe está implementado.
 
 ## Convenciones
 
@@ -41,6 +39,7 @@ En validación, `errors` contiene elementos como `{ "path": "email", "code": "is
 | 401 | `UNAUTHENTICATED` | Sin sesión o caducada |
 | 401 | `INVALID_CREDENTIALS` | Acceso fallido |
 | 403 | `FORBIDDEN` | Acción no permitida |
+| 403 | `NOT_IN_DEMO` | Contraseñas y enlaces de acceso, que en la demo no existen |
 | 403 | `SELF_APPROVAL_FORBIDDEN` | Decide sobre su propia solicitud |
 | 403 | `DUPLICATE_APPROVER` | Ya decidió otro paso de la ronda |
 | 404 | `NOT_FOUND` | No existe o no es visible |
@@ -296,16 +295,19 @@ La web consulta el contador cada minuto mientras la pestaña está visible. No h
 
 ## Demo
 
-**[F7]** Solo existen con `DEMO_MODE` activo.
+Solo existen con `DEMO_MODE` activo; el contrato generado las incluye siempre.
 
 | Método y ruta | Acceso | Descripción |
 | --- | --- | --- |
-| `POST /demo/sessions` | Público, limitado | Crea empresa ficticia y sesión |
-| `GET /demo/users` | Sesión demo | Usuarios disponibles |
-| `POST /demo/switch-user` | Sesión demo | Cambia de usuario |
-| `POST /demo/reset` | Sesión demo | Restaura los datos |
+| `POST /demo/sessions` | Público, 10 cada 10 minutos por IP | Crea empresa ficticia y sesión, como Ana |
+| `GET /demo` | Sesión demo | Caducidad, personas disponibles y avance de cada recorrido de la guía |
+| `POST /demo/switch-user` | Sesión demo | `{ "userId": "…" }`: persona activa de la misma empresa. Renueva la sesión |
+| `POST /demo/reset` | Sesión demo, 10 cada 10 minutos por IP | Empresa nueva con la misma persona; borra la anterior |
+| `GET /demo/sample-invoice` | Sesión | PDF de ejemplo para el recorrido de la solicitud devuelta |
 
-La SPA sabe si mostrar la demo por `GET /config`, público, que devuelve `{ "demoMode": false }`.
+En la demo, las rutas de `/auth` que usan contraseñas o enlaces responden `NOT_IN_DEMO`.
+
+La SPA sabe si mostrar la demo por `GET /config`, público, que devuelve `{ "demoMode": false, "maxFiles": 10, "maxFileMb": 10 }`. Los dos últimos son los límites de adjuntos por solicitud.
 
 ## Salud
 

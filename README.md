@@ -10,7 +10,7 @@ SaaS multiempresa para pedir compras, justificar gastos, aprobarlos por pasos y 
 
 **Stack:** React, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, NestJS, Prisma y PostgreSQL.
 
-**Estado:** en desarrollo. Hecho: acceso, empresas, equipos, permisos, avisos, auditoría, el recorrido completo de una solicitud (borrador con campos configurables y adjuntos, envío, aprobación por pasos, devolución y comentarios), presupuestos con movimientos, alertas y gráficos, y administración desde la aplicación. Lo siguiente es la demo pública. El plan está en la [hoja de ruta](docs/ROADMAP.md).
+**Estado:** en desarrollo. Hecho: acceso, empresas, equipos, permisos, avisos, auditoría, el recorrido completo de una solicitud (borrador con campos configurables y adjuntos, envío, aprobación por pasos, devolución y comentarios), presupuestos con movimientos, alertas y gráficos, administración desde la aplicación y demo interactiva. Lo siguiente es la revisión de calidad y seguridad y la publicación. El plan está en la [hoja de ruta](docs/ROADMAP.md).
 
 La documentación está en [docs](docs/PRODUCT_SPEC.md) y las reglas de desarrollo en [AGENTS.md](AGENTS.md).
 
@@ -47,6 +47,14 @@ Solo existen en local; el comando se niega a ejecutarse en producción. Contrase
 
 Los gastos de Viajes y las compras de Software tienen campos propios: sirven para ver los formularios configurables. Para probar la API, entra con `POST /auth/login` desde Swagger; la cookie se guarda sola.
 
+### Demo
+
+```sh
+pnpm demo
+```
+
+Entra sin registro en una copia propia de Acme Technologies, con una guía que lleva una compra de principio a fin cambiando de persona. Usa los mismos puertos que `pnpm dev` y otra base de datos, `spendflow_demo`, que se crea sola.
+
 ### Crear una empresa
 
 No hay registro público. Este comando crea la empresa y muestra el enlace de invitación de su administrador:
@@ -67,7 +75,7 @@ En local no hace falta ninguna: hay valores por defecto para la base de datos de
 | `APP_URL` | Dirección de la web: enlaces de invitación y comprobación de origen | `http://localhost:5175`. **Obligatoria en producción** |
 | `UPLOADS_DIR` | Carpeta de los adjuntos; en producción, un disco persistente | `uploads`, dentro de `apps/api`. **Obligatoria en producción** |
 | `MIGRATION_DATABASE_URL` | Migraciones, con `spendflow_owner` | Local. Debe definirse al migrar cualquier otro entorno |
-| `DEMO_MODE` | Activa la demo (fase 7) | `false` |
+| `DEMO_MODE` | Activa la demo. Exige una base de datos propia | `false` |
 | `TEST_DATABASE_URL`, `TEST_MIGRATION_DATABASE_URL` | Base de datos de pruebas | Local |
 
 ## Comprobaciones

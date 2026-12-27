@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { FormField } from '@/components/shared/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useConfig } from '@/lib/api/hooks';
 
 /** The API shows the link only once, and nobody else sends it. */
 export function AccessLink({ link, name }: { link: string; name: string }) {
+  const { demoMode } = useConfig();
   const [isCopied, setCopied] = useState(false);
   const copy = async () => {
     await navigator.clipboard.writeText(link);
@@ -14,7 +16,11 @@ export function AccessLink({ link, name }: { link: string; name: string }) {
     <FormField
       id="access-link"
       label={`Enlace para ${name}`}
-      hint="Envíaselo tú: solo se muestra ahora y sirve una vez."
+      hint={
+        demoMode
+          ? 'Así lo verías en una empresa real. En la demo el enlace no se puede usar.'
+          : 'Envíaselo tú: solo se muestra ahora y sirve una vez.'
+      }
     >
       <div className="flex gap-2">
         <Input

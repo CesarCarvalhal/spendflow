@@ -22,5 +22,6 @@ import { StorageService } from './storage.service.js';
     AttachmentsService,
     StorageService,
   ],
+  exports: [StorageService],
 })
 export class RequestsModule {}

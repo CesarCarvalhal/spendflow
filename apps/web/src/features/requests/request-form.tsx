@@ -5,7 +5,7 @@ import { Panel } from '@/components/shared/panel';
 import { Button } from '@/components/ui/button';
 import { ApiError, hasCode } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/error-message';
-import { useSaveRequest, useSubmitRequest, useSession } from '@/lib/api/hooks';
+import { useConfig, useSaveRequest, useSubmitRequest, useSession } from '@/lib/api/hooks';
 import type { RequestDetail, RequestType } from '@/lib/api/types';
 import { AttachmentField } from './attachments';
 import { CustomFields } from './custom-fields';
@@ -24,7 +24,6 @@ import {
   toFormValues,
 } from './request-schema';
 
-const MAX_FILES = 10;
 const MAIN_FIELDS = [
   'title',
   'amount',
@@ -59,6 +58,7 @@ export function RequestForm({
   initialStep?: number;
 }) {
   const { teams } = useSession();
+  const { maxFiles, maxFileMb } = useConfig();
   const navigate = useNavigate();
   const save = useSaveRequest();
   const send = useSubmitRequest();
@@ -236,11 +236,11 @@ export function RequestForm({
                 requestId={request.id}
                 fieldKey={null}
                 files={looseFiles}
-                maxFiles={MAX_FILES - (request.attachments.length - looseFiles.length)}
+                maxFiles={maxFiles - (request.attachments.length - looseFiles.length)}
                 label="Adjuntar documentos"
               />
               <p className="mt-3 text-xs text-muted-foreground">
-                PDF, JPG, PNG o WebP. Hasta {MAX_FILES} archivos de 10 MB por solicitud.
+                PDF, JPG, PNG o WebP. Hasta {maxFiles} archivos de {maxFileMb} MB por solicitud.
               </p>
             </Panel>
           </>

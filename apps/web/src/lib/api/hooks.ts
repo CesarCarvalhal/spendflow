@@ -99,6 +99,40 @@ export const useSwitchOrganization = () =>
     onSuccess: () => window.location.assign('/'),
   });
 
+// --- Configuration and demo ---
+
+export const configQuery = queryOptions({
+  queryKey: ['config'],
+  queryFn: ({ signal }) => api('get', '/api/v1/config', {}, signal),
+  staleTime: Infinity,
+});
+
+/** What the installation is like: whether it is the demo and how many files it admits. */
+export const useConfig = () => useSuspenseQuery(configQuery).data;
+
+export const useStartDemo = () => useEnter<void>(() => api('post', '/api/v1/demo/sessions', {}));
+
+export const SAMPLE_INVOICE_URL = '/api/v1/demo/sample-invoice';
+
+/** Any change to a request asks for it again, so the guide moves on by itself. */
+export const useDemo = () =>
+  useQuery({
+    queryKey: ['demo'],
+    queryFn: ({ signal }) => api('get', '/api/v1/demo', {}, signal),
+  });
+
+export const useSwitchDemoUser = () =>
+  useMutation({
+    mutationFn: ({ userId }: { userId: string; to: string }) =>
+      api('post', '/api/v1/demo/switch-user', { body: { userId } }),
+    onSuccess: (_, { to }) => window.location.assign(to),
+  });
+export const useResetDemo = () =>
+  useMutation({
+    mutationFn: () => api('post', '/api/v1/demo/reset', {}),
+    onSuccess: () => window.location.assign('/'),
+  });
+
 // --- Requests ---
 
 const detailKey = (id: string) => ['requests', 'detail', id];
