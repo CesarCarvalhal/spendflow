@@ -38,7 +38,7 @@ Repite el paso 3 cuando haya migraciones nuevas, **antes** de publicar el códig
 2. Rellena las dos variables que pide:
    - `DATABASE_URL`: la misma cadena directa, con el usuario `spendflow_app` y su contraseña.
    - `APP_URL`: la dirección de la web en Vercel, sin barra final.
-3. Comprueba que `https://spendflow-api.onrender.com/health/ready` responde `{"status":"ok"}`. Si Render le da otra dirección, cámbiala en `vercel.json`.
+3. Comprueba que `https://spendflow-api-gm37.onrender.com/health/ready` responde `{"status":"ok"}`. Si Render le da otra dirección, cámbiala en `vercel.json`.
 
 ## 3. Web en Vercel
 
