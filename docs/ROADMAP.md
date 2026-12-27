@@ -103,15 +103,16 @@ Limitaciones: el editor no guarda borradores ni muestra versiones anteriores, qu
 
 ## Fase 8 · Calidad, seguridad y publicación
 
-**Estado (27-12-2026):** preparada y probada en local. **Falta publicar**: crear las cuentas y desplegar, con los pasos de [DEPLOYMENT.md](DEPLOYMENT.md).
+**Estado (27-12-2026):** terminada. La demo está en https://spendflow-five.vercel.app; los pasos, en [DEPLOYMENT.md](DEPLOYMENT.md).
 
 - Recorridos con Playwright contra las versiones de producción, en escritorio y móvil.
 - Accesibilidad revisada con axe en todas las pantallas.
 - Rendimiento medido con [100.000 solicitudes](ARCHITECTURE.md#rendimiento-de-los-listados).
 - Límites por IP, cabeceras de seguridad y comprobación de que la API no puede saltarse RLS.
+- Recorridos de la guía, pantallas y aislamiento entre visitantes, repetidos en la web publicada.
 - Imagen de la API, probada con los recursos del plan gratuito, y copia de seguridad ensayada.
 
-Limitaciones: nada se ha probado aún en los servicios reales; la búsqueda distingue acentos; axe no sustituye a una prueba con lector de pantalla.
+Limitaciones: la búsqueda distingue acentos; axe no sustituye a una prueba con lector de pantalla.
 
 **Hecho cuando:** no quedan errores críticos ni flujos principales sin probar.
 

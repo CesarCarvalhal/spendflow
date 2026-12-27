@@ -44,16 +44,18 @@ Repite el paso 3 cuando haya migraciones nuevas, **antes** de publicar el códig
 
 Importa el repositorio y deja la carpeta raíz como está: `vercel.json` indica cómo compilar. No necesita variables.
 
+Si Vercel asigna una dirección distinta de la que pusiste en `APP_URL`, corrígela en Render: hasta entonces la web carga, pero no deja entrar.
+
 ## 4. Comprobar la IP de los visitantes
 
-Los límites de uso van por IP, y `TRUST_PROXY` dice cuántos intermediarios hay delante. Está en `2` (Vercel y Render), **sin comprobar todavía en el servicio real**. Cada respuesta lleva la cabecera `X-RateLimit-Remaining`, que baja con cada petición de la misma IP:
+Los límites de uso van por IP, y `TRUST_PROXY` dice cuántos intermediarios hay delante. Es `4`, comprobado en la demo publicada el 27-12-2026. Repítelo si cambia el alojamiento: la cabecera `X-RateLimit-Remaining` debe bajar de uno en uno, también con una IP inventada.
 
-1. Abre `/api/v1/config` en la web publicada desde el ordenador y desde el móvil con datos. Si la cuenta es la misma para los dos, sube `TRUST_PROXY`.
-2. Repite la petición con una IP inventada. Si la cuenta vuelve a empezar, baja `TRUST_PROXY`: cualquiera podría saltarse el límite.
+```powershell
+curl.exe -s -o NUL -D - -H "X-Forwarded-For: 203.0.113.7" https://spendflow-five.vercel.app/api/v1/config
+```
 
-   ```powershell
-   curl.exe -sI -X GET -H "X-Forwarded-For: 203.0.113.7" https://<tu-web>/api/v1/config
-   ```
+- Si la cuenta salta o vuelve a empezar sin inventar nada, sube `TRUST_PROXY`: se está contando a los intermediarios.
+- Si solo vuelve a empezar al inventar una IP, bájalo: cualquiera podría saltarse el límite.
 
 Quien llame a Render directamente, sin pasar por Vercel, sí puede inventarse la IP. En la demo solo le sirve para crear más empresas ficticias.
 

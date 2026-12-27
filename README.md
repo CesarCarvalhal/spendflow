@@ -2,6 +2,10 @@
 
 SaaS multiempresa para pedir compras, justificar gastos, aprobarlos por pasos y controlar el presupuesto de cada equipo.
 
+**[Probar la demo](https://spendflow-five.vercel.app)**, sin registro · [API en Swagger](https://spendflow-api-gm37.onrender.com/api/docs)
+
+Usa servicios gratuitos: si lleva un rato sin visitas, tarda cerca de un minuto en despertar.
+
 ![Finanzas revisa la compra de un portátil con el presupuesto a la vista](docs/images/approval.png)
 
 Responde a tres preguntas que por correo no tienen respuesta: en qué estado está mi solicitud, cuánto presupuesto queda y quién aprobó esto y por qué.
@@ -41,7 +45,7 @@ Decisiones que marcan el proyecto, con sus alternativas en [ARCHITECTURE](docs/A
 - **Las pruebas de la API usan PostgreSQL real**: RLS, bloqueos y restricciones son justo lo que hay que probar.
 - **Sesiones en base de datos en vez de JWT**, para poder cerrarlas al instante.
 
-**Estado:** funcional y probado en local; la demo pública está preparada y pendiente de [publicar](docs/DEPLOYMENT.md).
+**Estado:** terminado y con la [demo publicada](https://spendflow-five.vercel.app) en Vercel, Render y Neon. Así se [despliega](docs/DEPLOYMENT.md).
 
 **Limitaciones conocidas:** una divisa por empresa, importes sin desglose de impuestos, avisos solo dentro de la aplicación y empresas creadas a mano, sin registro público. El resto está en la [hoja de ruta](docs/ROADMAP.md).
 
