@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/coverage
+**/.env*
+**/*.tsbuildinfo
+.git
+apps/web
+apps/api/uploads
+apps/api/src/generated
+docs
+e2e

@@ -7,9 +7,14 @@ test('demo mode is off by default', () => {
   expect(loadEnv({ DEMO_MODE: 'true' }).DEMO_MODE).toBe(true);
 });
 
-test('production requires an explicit database', () => {
-  expect(() => loadEnv({ NODE_ENV: 'production' })).toThrow('DATABASE_URL');
-  expect(loadEnv({ NODE_ENV: 'production', DATABASE_URL }).DATABASE_URL).toBe(DATABASE_URL);
+test('production has no defaults for its own addresses', () => {
+  const APP_URL = 'https://app.example.com';
+  const UPLOADS_DIR = '/data/uploads';
+  expect(() => loadEnv({ NODE_ENV: 'production' })).toThrow('DATABASE_URL, APP_URL, UPLOADS_DIR');
+  expect(loadEnv({ NODE_ENV: 'production', DATABASE_URL, APP_URL, UPLOADS_DIR })).toMatchObject({
+    DATABASE_URL,
+    APP_URL,
+  });
 });
 
 test('accepts managed database URLs', () => {

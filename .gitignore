@@ -6,3 +6,6 @@ apps/api/src/generated/
 .env*
 playwright-report/
 test-results/
+
+# Attachments in development
+apps/api/uploads/

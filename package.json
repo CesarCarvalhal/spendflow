@@ -8,17 +8,21 @@
   },
   "scripts": {
     "dev": "pnpm build:shared && pnpm -r --parallel dev",
+    "demo": "node scripts/demo.mjs",
     "build:shared": "pnpm --filter @spendflow/shared build",
     "build": "pnpm -r build",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @spendflow/api db:migrate",
+    "org:create": "pnpm build:shared && pnpm --filter @spendflow/api org:create",
+    "db:seed": "pnpm build:shared && pnpm --filter @spendflow/api db:seed",
     "generate": "pnpm build:shared && pnpm --filter @spendflow/api generate && pnpm --filter @spendflow/web generate",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "e2e": "pnpm build && pnpm --filter @spendflow/e2e e2e"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

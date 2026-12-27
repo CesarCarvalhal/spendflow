@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../src/generated/prisma/client.js';
+import { type Prisma, PrismaClient } from '../src/generated/prisma/client.js';
 import type { PrismaService } from '../src/database/prisma.service.js';
 import { TenantDb } from '../src/database/tenant-db.js';
 
@@ -16,8 +16,10 @@ async function createTenant() {
   return db.run(tenantId, async (tx) => {
     await tx.tenant.create({ data: { id: tenantId, name: 'Test', currency: 'EUR' } });
     const team = await tx.team.create({ data: { tenantId, name: 'Team' } });
-    const user = await tx.user.create({
-      data: { tenantId, name: 'User', email: 'user@example.test', role: 'EMPLOYEE' },
+    const email = `${tenantId}@example.test`;
+    const user = await tx.user.create({ data: { email } });
+    await tx.membership.create({
+      data: { tenantId, userId: user.id, name: 'User', email, role: 'EMPLOYEE' },
     });
     await tx.teamMember.create({ data: { tenantId, teamId: team.id, userId: user.id } });
     return { tenantId, teamId: team.id, userId: user.id };
@@ -36,7 +38,7 @@ afterAll(() => prisma.$disconnect());
 test('a tenant only reads its own rows, even without a where clause', async () => {
   await db.run(a.tenantId, async (tx) => {
     expect((await tx.tenant.findMany()).map((t) => t.id)).toEqual([a.tenantId]);
-    expect((await tx.user.findMany()).map((u) => u.id)).toEqual([a.userId]);
+    expect((await tx.membership.findMany()).map((m) => m.userId)).toEqual([a.userId]);
     expect((await tx.team.findMany()).map((t) => t.id)).toEqual([a.teamId]);
     expect((await tx.teamMember.findMany()).map((m) => m.userId)).toEqual([a.userId]);
     expect(await tx.team.findUnique({ where: { id: b.teamId } })).toBeNull();
@@ -65,12 +67,12 @@ test('a row cannot reference another tenant', async () => {
 });
 
 test('without a tenant nothing is visible, also after success and rollback', async () => {
-  await db.run(a.tenantId, (tx) => tx.user.findMany());
+  await db.run(a.tenantId, (tx) => tx.membership.findMany());
   await expect(db.run(a.tenantId, () => Promise.reject(new Error('rollback')))).rejects.toThrow(
     'rollback',
   );
 
-  const counts = await Promise.all(Array.from({ length: 10 }, () => prisma.user.count()));
+  const counts = await Promise.all(Array.from({ length: 10 }, () => prisma.membership.count()));
   expect(counts).toEqual(Array(10).fill(0));
 });
 
@@ -79,10 +81,10 @@ test('concurrent requests sharing connections never mix tenants', async () => {
     Array.from({ length: 200 }, (_, i) => {
       const tenant = i % 2 === 0 ? a : b;
       return db.run(tenant.tenantId, async (tx) => {
-        const first = await tx.user.findMany();
+        const first = await tx.membership.findMany();
         await new Promise((resolve) => setTimeout(resolve, i % 5));
         const second = await tx.team.findMany();
-        expect(first.map((u) => u.tenantId)).toEqual([tenant.tenantId]);
+        expect(first.map((m) => m.tenantId)).toEqual([tenant.tenantId]);
         expect(second.map((t) => t.tenantId)).toEqual([tenant.tenantId]);
       });
     }),
@@ -91,7 +93,7 @@ test('concurrent requests sharing connections never mix tenants', async () => {
 
 test('every table is protected and the API role cannot bypass it', async () => {
   // Tables read before the tenant is known. See docs/DATABASE.md.
-  const globalTables = ['_prisma_migrations', 'credentials', 'sessions', 'credential_tokens'];
+  const globalTables = ['_prisma_migrations', 'users', 'sessions', 'credential_tokens'];
   const tables = await prisma.$queryRaw<{ name: string; rls: boolean; policies: number }[]>`
     SELECT c.relname AS name, c.relrowsecurity AS rls,
            (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid) AS policies
@@ -117,4 +119,20 @@ test('a tenant cannot be turned into a demo', async () => {
       }),
     ),
   ).rejects.toThrow(/permission denied/);
+});
+
+test('the company selector only reads the companies of that person', async () => {
+  const asPerson = <T>(work: (tx: Prisma.TransactionClient) => Promise<T>) =>
+    prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.user_id', ${a.userId}, true)`;
+      return work(tx);
+    });
+  expect((await asPerson((tx) => tx.membership.findMany())).map((m) => m.userId)).toEqual([
+    a.userId,
+  ]);
+  expect((await asPerson((tx) => tx.tenant.findMany())).map((t) => t.id)).toEqual([a.tenantId]);
+  expect(await asPerson((tx) => tx.team.findMany())).toEqual([]);
+
+  const changed = await asPerson((tx) => tx.membership.updateMany({ data: { role: 'ADMIN' } }));
+  expect(changed.count).toBe(0);
 });

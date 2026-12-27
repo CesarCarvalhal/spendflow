@@ -13,44 +13,187 @@ enum Role {
   ADMIN
 }
 
-enum UserStatus {
+enum MembershipStatus {
   INVITED
   ACTIVE
   DISABLED
 }
 
-model Tenant {
-  id                String    @id @default(uuid(7)) @db.Uuid
-  name              String
-  currency          String    @db.Char(3)
-  nextRequestNumber Int       @default(1) @map("next_request_number")
-  isDemo            Boolean   @default(false) @map("is_demo")
-  demoExpiresAt     DateTime? @map("demo_expires_at") @db.Timestamptz(3)
-  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+enum CredentialTokenPurpose {
+  INVITE
+  RESET
+}
 
-  users User[]
-  teams Team[]
+enum RequestType {
+  PURCHASE
+  EXPENSE
+}
+
+enum RequestStatus {
+  DRAFT
+  PENDING_APPROVAL
+  RETURNED
+  APPROVED
+  REJECTED
+  CANCELLED
+  CLOSED
+}
+
+enum StepType {
+  TEAM_MANAGER
+  SPECIFIC_USER
+  FINANCE
+}
+
+enum StepOrigin {
+  RULE
+  BUDGET
+}
+
+enum StepStatus {
+  WAITING
+  ACTIVE
+  APPROVED
+  RETURNED
+  REJECTED
+  SKIPPED
+}
+
+enum BudgetEntryType {
+  COMMIT
+  RELEASE
+  CONSUME
+}
+
+enum NotificationType {
+  APPROVAL_REQUESTED
+  REQUEST_RETURNED
+  REQUEST_APPROVED
+  REQUEST_REJECTED
+  REQUEST_COMMENTED
+  BUDGET_THRESHOLD_REACHED
+}
+
+// --- Global tables: read before the tenant is known, only from modules/auth ---
+
+model User {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  email        String   @unique
+  passwordHash String?  @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships Membership[]
+
+  @@map("users")
+}
+
+model Session {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tokenHash  String   @unique @map("token_hash")
+  tenantId   String   @map("tenant_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  isDemo     Boolean  @default(false) @map("is_demo")
+  lastUsedAt DateTime @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  membership Membership @relation(fields: [tenantId, userId], references: [tenantId, userId], onDelete: Restrict)
+
+  @@index([tenantId, userId])
+  @@index([userId])
+  @@map("sessions")
+}
+
+model CredentialToken {
+  id        String                 @id @default(uuid(7)) @db.Uuid
+  tokenHash String                 @unique @map("token_hash")
+  tenantId  String                 @map("tenant_id") @db.Uuid
+  userId    String                 @map("user_id") @db.Uuid
+  purpose   CredentialTokenPurpose
+  expiresAt DateTime               @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime?              @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  membership Membership @relation(fields: [tenantId, userId], references: [tenantId, userId], onDelete: Restrict)
+
+  @@index([tenantId, userId])
+  @@index([userId])
+  @@map("credential_tokens")
+}
+
+// --- Organization ---
+
+model Tenant {
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  name                  String
+  currency              String    @db.Char(3)
+  nextRequestNumber     Int       @default(1) @map("next_request_number")
+  budgetAlertThresholds Int[]     @default([70, 85, 100]) @map("budget_alert_thresholds")
+  isDemo                Boolean   @default(false) @map("is_demo")
+  demoExpiresAt         DateTime? @map("demo_expires_at") @db.Timestamptz(3)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships   Membership[]
+  teams         Team[]
+  categories    Category[]
+  forms         Form[]
+  approvalRules ApprovalRule[]
+  auditEvents   AuditEvent[]
 
   @@map("tenants")
 }
 
-model User {
-  id        String     @id @default(uuid(7)) @db.Uuid
-  tenantId  String     @map("tenant_id") @db.Uuid
-  email     String
-  name      String
-  role      Role
-  status    UserStatus @default(INVITED)
-  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+/// A person inside one company. Every other table refers to people through this one.
+model Membership {
+  tenantId     String           @map("tenant_id") @db.Uuid
+  userId       String           @map("user_id") @db.Uuid
+  email        String
+  name         String
+  role         Role
+  status       MembershipStatus @default(INVITED)
+  /// Null until the invitation is accepted.
+  lastAccessAt DateTime?        @map("last_access_at") @db.Timestamptz(3)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  teams  TeamMember[]
+  tenant           Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user             User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  teams            TeamMember[]
+  permissions      UserPermission[]   @relation("granted")
+  permissionsGiven UserPermission[]   @relation("grantedBy")
+  sessions         Session[]
+  credentialTokens CredentialToken[]
+  formVersions     FormVersion[]
+  ruleSteps        ApprovalRuleStep[]
+  requests         Request[]
+  assignedSteps    ApprovalStep[]     @relation("assignee")
+  decidedSteps     ApprovalStep[]     @relation("decidedBy")
+  comments         RequestComment[]
+  attachments      Attachment[]
+  budgetEntries    BudgetEntry[]
+  notifications    Notification[]
+  auditEvents      AuditEvent[]
 
-  @@unique([tenantId, id])
+  @@id([tenantId, userId])
   @@unique([tenantId, email])
-  @@map("users")
+  @@index([userId])
+  @@map("memberships")
+}
+
+model UserPermission {
+  tenantId    String   @map("tenant_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  permission  String
+  grantedById String   @map("granted_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  membership Membership @relation("granted", fields: [tenantId, userId], references: [tenantId, userId], onDelete: Restrict)
+  grantedBy  Membership @relation("grantedBy", fields: [tenantId, grantedById], references: [tenantId, userId], onDelete: Restrict)
+
+  @@id([tenantId, userId, permission])
+  @@map("user_permissions")
 }
 
 model Team {
@@ -61,8 +204,11 @@ model Team {
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant  Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  members TeamMember[]
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  members       TeamMember[]
+  requests      Request[]
+  budgets       Budget[]
+  approvalRules ApprovalRule[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, name])
@@ -77,10 +223,323 @@ model TeamMember {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  team Team @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
-  user User @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict)
+  team       Team       @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
+  membership Membership @relation(fields: [tenantId, userId], references: [tenantId, userId], onDelete: Restrict)
 
   @@id([tenantId, teamId, userId])
   @@index([tenantId, userId])
   @@map("team_members")
+}
+
+// --- Settings ---
+
+model Category {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  name       String
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  forms         FormCategory[]
+  requests      Request[]
+  approvalRules ApprovalRule[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+  @@map("categories")
+}
+
+model Form {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  tenantId    String      @map("tenant_id") @db.Uuid
+  requestType RequestType @map("request_type")
+  name        String
+  isDefault   Boolean     @default(false) @map("is_default")
+  isActive    Boolean     @default(true) @map("is_active")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  versions   FormVersion[]
+  categories FormCategory[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, id, requestType])
+  @@unique([tenantId, name])
+  @@map("forms")
+}
+
+model FormCategory {
+  tenantId    String      @map("tenant_id") @db.Uuid
+  requestType RequestType @map("request_type")
+  categoryId  String      @map("category_id") @db.Uuid
+  formId      String      @map("form_id") @db.Uuid
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  category Category @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+  form     Form     @relation(fields: [tenantId, formId, requestType], references: [tenantId, id, requestType], onDelete: Restrict)
+
+  @@id([tenantId, requestType, categoryId])
+  @@index([tenantId, formId])
+  @@map("form_categories")
+}
+
+model FormVersion {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  formId        String   @map("form_id") @db.Uuid
+  version       Int
+  fields        Json
+  isCurrent     Boolean  @map("is_current")
+  publishedById String   @map("published_by_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  form        Form       @relation(fields: [tenantId, formId], references: [tenantId, id], onDelete: Restrict)
+  publishedBy Membership @relation(fields: [tenantId, publishedById], references: [tenantId, userId], onDelete: Restrict)
+  requests    Request[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, formId, version])
+  @@map("form_versions")
+}
+
+model ApprovalRule {
+  id               String       @id @default(uuid(7)) @db.Uuid
+  tenantId         String       @map("tenant_id") @db.Uuid
+  name             String
+  priority         Int
+  isDefault        Boolean      @default(false) @map("is_default")
+  isActive         Boolean      @default(true) @map("is_active")
+  requestType      RequestType? @map("request_type")
+  teamId           String?      @map("team_id") @db.Uuid
+  categoryId       String?      @map("category_id") @db.Uuid
+  aboveAmountMinor BigInt?      @map("above_amount_minor")
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  team     Team?              @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
+  category Category?          @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+  steps    ApprovalRuleStep[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, priority])
+  @@map("approval_rules")
+}
+
+model ApprovalRuleStep {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  ruleId    String   @map("rule_id") @db.Uuid
+  position  Int
+  type      StepType
+  userId    String?  @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  rule     ApprovalRule @relation(fields: [tenantId, ruleId], references: [tenantId, id], onDelete: Cascade)
+  assignee Membership?  @relation(fields: [tenantId, userId], references: [tenantId, userId], onDelete: Restrict)
+
+  @@unique([tenantId, ruleId, position])
+  @@map("approval_rule_steps")
+}
+
+// --- Requests ---
+
+model Request {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  tenantId      String        @map("tenant_id") @db.Uuid
+  number        Int
+  type          RequestType
+  status        RequestStatus @default(DRAFT)
+  requesterId   String        @map("requester_id") @db.Uuid
+  teamId        String        @map("team_id") @db.Uuid
+  categoryId    String        @map("category_id") @db.Uuid
+  title         String
+  description   String?
+  supplier      String?
+  amountMinor   BigInt?       @map("amount_minor")
+  spendDate     DateTime?     @map("spend_date") @db.Date
+  purchaseId    String?       @map("purchase_id") @db.Uuid
+  formVersionId String        @map("form_version_id") @db.Uuid
+  customValues  Json          @default("{}") @map("custom_values")
+  round         Int           @default(0)
+  version       Int           @default(1)
+  submittedAt   DateTime?     @map("submitted_at") @db.Timestamptz(3)
+  resolvedAt    DateTime?     @map("resolved_at") @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  requester       Membership       @relation(fields: [tenantId, requesterId], references: [tenantId, userId], onDelete: Restrict)
+  team            Team             @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
+  category        Category         @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+  formVersion     FormVersion      @relation(fields: [tenantId, formVersionId], references: [tenantId, id], onDelete: Restrict)
+  purchase        Request?         @relation("purchase", fields: [tenantId, purchaseId], references: [tenantId, id], onDelete: Restrict)
+  expenses        Request[]        @relation("purchase")
+  steps           ApprovalStep[]
+  comments        RequestComment[]
+  attachments     Attachment[]
+  budgetEntries   BudgetEntry[]    @relation("cause")
+  purchaseEntries BudgetEntry[]    @relation("purchaseEntries")
+  notifications   Notification[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, requesterId, createdAt(sort: Desc)])
+  @@index([tenantId, teamId, status, createdAt(sort: Desc)])
+  @@index([tenantId, status, createdAt(sort: Desc)])
+  @@map("requests")
+}
+
+model ApprovalStep {
+  id                     String     @id @default(uuid(7)) @db.Uuid
+  tenantId               String     @map("tenant_id") @db.Uuid
+  requestId              String     @map("request_id") @db.Uuid
+  round                  Int
+  position               Int
+  type                   StepType
+  assigneeId             String?    @map("assignee_id") @db.Uuid
+  origin                 StepOrigin @default(RULE)
+  status                 StepStatus @default(WAITING)
+  decidedById            String?    @map("decided_by_id") @db.Uuid
+  decidedAt              DateTime?  @map("decided_at") @db.Timestamptz(3)
+  authorizedOverrunMinor BigInt?    @map("authorized_overrun_minor")
+  createdAt              DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  request   Request          @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Restrict)
+  assignee  Membership?      @relation("assignee", fields: [tenantId, assigneeId], references: [tenantId, userId], onDelete: Restrict)
+  decidedBy Membership?      @relation("decidedBy", fields: [tenantId, decidedById], references: [tenantId, userId], onDelete: Restrict)
+  comments  RequestComment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, requestId, round, position])
+  @@map("approval_steps")
+}
+
+model RequestComment {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  requestId String   @map("request_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  stepId    String?  @map("step_id") @db.Uuid
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  request     Request       @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Restrict)
+  author      Membership    @relation(fields: [tenantId, authorId], references: [tenantId, userId], onDelete: Restrict)
+  step        ApprovalStep? @relation(fields: [tenantId, stepId], references: [tenantId, id], onDelete: Restrict)
+  auditEvents AuditEvent[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, requestId, createdAt])
+  @@map("request_comments")
+}
+
+model Attachment {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  requestId    String   @map("request_id") @db.Uuid
+  uploadedById String   @map("uploaded_by_id") @db.Uuid
+  fieldKey     String?  @map("field_key")
+  fileName     String   @map("file_name")
+  storageKey   String   @unique @map("storage_key")
+  mimeType     String   @map("mime_type")
+  sizeBytes    Int      @map("size_bytes")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  request    Request    @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Restrict)
+  uploadedBy Membership @relation(fields: [tenantId, uploadedById], references: [tenantId, userId], onDelete: Restrict)
+
+  @@index([tenantId, requestId])
+  @@map("attachments")
+}
+
+// --- Budgets ---
+
+model Budget {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  teamId      String   @map("team_id") @db.Uuid
+  name        String
+  startsOn    DateTime @map("starts_on") @db.Date
+  endsOn      DateTime @map("ends_on") @db.Date
+  amountMinor BigInt   @map("amount_minor")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  team          Team           @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
+  entries       BudgetEntry[]
+  notifications Notification[]
+
+  @@unique([tenantId, id])
+  @@map("budgets")
+}
+
+model BudgetEntry {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  tenantId    String          @map("tenant_id") @db.Uuid
+  budgetId    String          @map("budget_id") @db.Uuid
+  requestId   String          @map("request_id") @db.Uuid
+  purchaseId  String?         @map("purchase_id") @db.Uuid
+  type        BudgetEntryType
+  amountMinor BigInt          @map("amount_minor")
+  actorId     String          @map("actor_id") @db.Uuid
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  budget   Budget     @relation(fields: [tenantId, budgetId], references: [tenantId, id], onDelete: Restrict)
+  request  Request    @relation("cause", fields: [tenantId, requestId], references: [tenantId, id], onDelete: Restrict)
+  purchase Request?   @relation("purchaseEntries", fields: [tenantId, purchaseId], references: [tenantId, id], onDelete: Restrict)
+  actor    Membership @relation(fields: [tenantId, actorId], references: [tenantId, userId], onDelete: Restrict)
+
+  @@unique([tenantId, requestId, type])
+  @@index([tenantId, budgetId, createdAt(sort: Desc)])
+  @@index([tenantId, budgetId, type, amountMinor])
+  @@index([tenantId, purchaseId])
+  @@map("budget_entries")
+}
+
+// --- Notifications and audit ---
+
+model Notification {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  tenantId  String           @map("tenant_id") @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType
+  requestId String?          @map("request_id") @db.Uuid
+  budgetId  String?          @map("budget_id") @db.Uuid
+  data      Json             @default("{}")
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  membership Membership @relation(fields: [tenantId, userId], references: [tenantId, userId], onDelete: Restrict)
+  request    Request?   @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Restrict)
+  budget     Budget?    @relation(fields: [tenantId, budgetId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, userId, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model AuditEvent {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  tenantId      String         @map("tenant_id") @db.Uuid
+  actorId       String?        @map("actor_id") @db.Uuid
+  action        String
+  entityType    String         @map("entity_type")
+  entityId      String         @map("entity_id") @db.Uuid
+  fromStatus    RequestStatus? @map("from_status")
+  toStatus      RequestStatus? @map("to_status")
+  commentId     String?        @map("comment_id") @db.Uuid
+  data          Json           @default("{}")
+  requestIdHttp String?        @map("request_id_http")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  actor   Membership?     @relation(fields: [tenantId, actorId], references: [tenantId, userId], onDelete: Restrict)
+  comment RequestComment? @relation(fields: [tenantId, commentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([tenantId, entityType, entityId, createdAt])
+  @@map("audit_events")
 }

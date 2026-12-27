@@ -8,9 +8,11 @@ export type TenantTx = Prisma.TransactionClient;
 export class TenantDb {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Checks the connection without reading any tenant data. */
-  async ping(): Promise<void> {
-    await this.prisma.$queryRaw`SELECT 1`;
+  /** Checks the connection, and that it uses a role that cannot see beyond one company. */
+  async check(): Promise<void> {
+    const [row] = await this.prisma.$queryRaw<{ isolated: boolean }[]>`
+      SELECT row_security_active('tenants') AS isolated`;
+    if (!row?.isolated) throw new Error('The role in DATABASE_URL skips row level security');
   }
 
   /** Runs `work` in one transaction where RLS only exposes the rows of `tenantId`. */

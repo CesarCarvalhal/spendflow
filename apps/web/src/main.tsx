@@ -1,15 +1,20 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import './lib/zod-config';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './app/App';
+import { RouterProvider } from 'react-router';
+import { router } from './app/router';
 import './index.css';
+import { configQuery } from './lib/api/hooks';
+import { queryClient } from './lib/api/query-client';
 
-const queryClient = new QueryClient();
+// Every screen needs it: asking now saves a wait later.
+void queryClient.prefetchQuery(configQuery);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <App />
+      <RouterProvider router={router} />
     </QueryClientProvider>
   </StrictMode>,
 );

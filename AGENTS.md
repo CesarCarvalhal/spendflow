@@ -2,7 +2,7 @@
 
 SaaS multiempresa de compras, gastos, aprobaciones y presupuestos. Monorepo pnpm: `apps/api` (NestJS, Prisma, PostgreSQL), `apps/web` (React, Vite) y `packages/shared`.
 
-**Estado: fase 0 implementada.** No empieces una fase de [ROADMAP](docs/ROADMAP.md) sin que el usuario lo pida.
+**Estado: fases 0 a 8 implementadas; falta publicar.** Lo siguiente está en [ROADMAP](docs/ROADMAP.md): no lo empieces sin que el usuario lo pida.
 
 ## Qué leer
 
@@ -16,6 +16,7 @@ Solo lo que afecte a la tarea:
 | Quién puede hacer qué | [PERMISSIONS](docs/PERMISSIONS.md) |
 | Estados y presupuesto | [WORKFLOWS](docs/WORKFLOWS.md) |
 | Rutas y errores | [API_SPEC](docs/API_SPEC.md) |
+| Publicar, copias de seguridad | [DEPLOYMENT](docs/DEPLOYMENT.md) |
 
 Si el código y la documentación se contradicen, avisa; no elijas en silencio. Un cambio de comportamiento actualiza su documento en la misma tarea.
 
@@ -54,7 +55,10 @@ Si el código y la documentación se contradicen, avisa; no elijas en silencio. 
 
 ### Web
 - Datos del servidor con TanStack Query, sin copiarlos a estado local.
-- Tipos de la API generados, nunca escritos a mano.
+- Tipos de la API generados; `lib/api/types.ts` solo les da nombre.
+- Los componentes piden datos con los hooks de `lib/api/hooks.ts`. Los errores se traducen por `code` en `lib/api/error-message.ts`.
+- Los campos personalizados se validan con `checkCustomValues` y su definición con `checkFormDefinition`, de `packages/shared`, también en la API. No dupliques sus reglas.
+- Textos de estados y roles en `lib/labels.ts`; dinero y fechas con `lib/format.ts`.
 - React Hook Form y Zod en formularios. Filtros en la URL.
 - Una funcionalidad no importa de otra.
 - Cada vista contempla carga, vacío, error y sin permiso.
@@ -79,11 +83,13 @@ Pasa lint, tipos y pruebas de lo afectado y comunica el resultado real.
 | Comando | Qué hace |
 | --- | --- |
 | `pnpm db:up` | Levanta PostgreSQL; las pruebas de la API lo necesitan |
+| `pnpm db:seed` | Empresas y usuarios de ejemplo en la base de datos local |
 | `pnpm generate` | Cliente Prisma, `openapi.json` y tipos de la web. Tras cambiar el esquema, un DTO o una ruta |
 | `pnpm format:check` · `lint` · `typecheck` · `test` · `build` | Comprobaciones, las mismas que CI |
+| `pnpm e2e` | Compila y recorre la aplicación con Playwright, en sus propias bases de datos y puertos |
 | `pnpm --filter @spendflow/api test <patrón>` | Un solo archivo de pruebas |
 
-En la API los imports relativos llevan extensión `.js` (ESM).
+En la API los imports relativos llevan extensión `.js` (ESM). `build`, `generate`, `db:seed` y `org:create` vacían `dist`: detén antes `pnpm dev`.
 
 ## Git
 

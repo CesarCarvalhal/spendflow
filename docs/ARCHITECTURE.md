@@ -44,6 +44,14 @@ Aprobadas el 26-12-2026 **[D-8]**:
 | `@prisma/adapter-pg` | Conexión de Prisma 7 con PostgreSQL; incluye `pg` | — |
 | `cookie-parser` | Leer la cookie de sesión | Leerla a mano |
 
+Con la fase 5 se añadió `recharts` **[D-15]**, la librería de gráficos de shadcn/ui. Solo se descarga al abrir el detalle de un presupuesto.
+
+Con la fase 8 se añadió `@playwright/test` (desarrollo), que pide el plan maestro.
+
+Con la fase 6 se añadió `@dnd-kit` (`core`, `sortable` y `utilities`), que pide el plan maestro, para ordenar campos, opciones, reglas y pasos con ratón, dedo o teclado. Solo se descarga en administración.
+
+shadcn/ui, que sí está en el plan, añade `radix-ui`, `lucide-react`, `class-variance-authority`, `cn`, `tw-animate-css`, `shadcn` (estilos) y la fuente Geist.
+
 Las contraseñas usan `scrypt`, incluido en Node: no añade dependencias.
 
 ## Estructura de carpetas
@@ -63,21 +71,22 @@ spendflow/
 │  │  │  │  ├─ auth/
 │  │  │  │  ├─ organization/   # usuarios, equipos, permisos
 │  │  │  │  ├─ settings/       # formularios, categorías, reglas
-│  │  │  │  ├─ requests/       # solicitudes, decisiones, comentarios
-│  │  │  │  ├─ attachments/
+│  │  │  │  ├─ requests/       # solicitudes, adjuntos, decisiones, comentarios
 │  │  │  │  ├─ budgets/
 │  │  │  │  ├─ notifications/
 │  │  │  │  ├─ audit/
-│  │  │  │  └─ demo/
-│  │  │  ├─ cli/               # alta de empresas
+│  │  │  │  └─ demo/           # Acme Technologies y sesiones de demo
+│  │  │  ├─ cli/               # alta de empresas y datos de ejemplo
 │  │  │  └─ main.ts
 │  │  └─ test/                 # integración con PostgreSQL real
 │  └─ web/
+│     ├─ public/
 │     └─ src/
 │        ├─ app/               # rutas, proveedores, layout
 │        ├─ components/ui/     # shadcn/ui
-│        ├─ features/          # auth, requests, approvals, budgets, admin, demo
-│        └─ lib/               # cliente API, formato de dinero y fechas
+│        ├─ components/shared/ # piezas propias: estados, listas, barras
+│        ├─ features/          # auth, demo, overview, requests, budgets, team, settings
+│        └─ lib/               # cliente de la API, hooks de datos, formato, textos
 ├─ packages/
 │  └─ shared/                  # enums, permisos por rol, campos personalizados
 ├─ e2e/                        # Playwright
@@ -107,7 +116,6 @@ No hay repositorios genéricos, CQRS ni bus de eventos: Prisma ya es la capa de 
 
 ```mermaid
 flowchart LR
-    attachments --> requests
     requests --> budgets
     requests --> settings
     requests --> organization
@@ -153,7 +161,7 @@ Las pocas tablas globales están en [DATABASE.md](DATABASE.md#tablas-globales).
 - Cada persona tiene **una cuenta y una pertenencia por empresa**. La sesión apunta a una sola empresa activa. Cambiar de empresa comprueba la pertenencia, renueva el token y vacía la caché de la web. **[D-9]**
 - La cuenta es compartida entre empresas, así que un administrador no puede tocarla libremente:
   - Invitar a quien ya tiene cuenta no permite cambiar su contraseña; debe aceptar con la que ya usa.
-  - Solo se generan enlaces de contraseña para quien no está activo en otra empresa.
+  - Solo se generan enlaces de contraseña para quien no pertenece a otra empresa.
   - Al activarse en una segunda empresa se anulan los enlaces pendientes de la primera.
 - **Límite conocido:** sin correos no se comprueba que una dirección pertenezca a quien la usa. Un administrador podría invitar un correo ajeno y crear él la cuenta. Es asumible mientras las empresas se crean a mano y son de confianza; antes de abrir el registro hace falta verificar el correo.
 
@@ -165,7 +173,8 @@ Las pocas tablas globales están en [DATABASE.md](DATABASE.md#tablas-globales).
 | Contrato | Swagger, generado desde los DTO |
 | Tipos del frontend | Generados desde Swagger |
 | Ayuda inmediata en formularios | Zod en `web`, tipado contra los tipos generados |
-| Campos personalizados | Un único esquema Zod construido en `packages/shared`, usado en ambos lados |
+| Campos personalizados | Un único esquema Zod construido en `packages/shared` (`checkCustomValues`), usado en ambos lados |
+| Definición de un formulario | `checkFormDefinition`, en `packages/shared`: la usan el editor y la API al publicar |
 | Reglas de negocio | **Solo** en la API |
 
 Queda una duplicación consciente: longitudes y obligatoriedad existen en el DTO y en Zod. Es el precio de usar `class-validator` y Zod a la vez. NestJS 12 admite validar con esquemas estándar, lo que permitiría usar solo Zod, pero se decidió mantener ambos. **[D-10]**
@@ -194,7 +203,7 @@ Se usa el aislamiento por defecto de PostgreSQL con bloqueo de filas (`SELECT �
 - Suben y bajan **a través de la API**, que comprueba el acceso. Nunca hay URL públicas.
 - Se valida tamaño, tipo permitido y contenido real, no solo la extensión.
 - Se guardan con nombre generado y se descargan con `Content-Disposition: attachment` y `nosniff`.
-- `StorageService` empieza sobre un volumen en disco. Con más de una instancia de la API hará falta almacenamiento de objetos. **[D-11]**
+- `StorageService` guarda en el disco del servidor, en `UPLOADS_DIR`, que con empresas reales debe ser un volumen persistente. Si un archivo se pierde, su descarga responde `NOT_FOUND`. Con más de una instancia de la API hará falta almacenamiento de objetos. **[D-11]**
 - El archivo se escribe antes que su fila. Si la fila falla se borra; si también falla eso, queda un huérfano inofensivo que limpia una tarea manual.
 - No hay antivirus en la primera versión.
 
@@ -212,16 +221,26 @@ Cada visitante obtiene una empresa ficticia nueva con datos de ejemplo. Entre vi
 
 ### Garantías
 
-1. `DEMO_MODE` está desactivado por defecto. Sin él, el módulo no se carga y sus rutas dan `404`.
+1. `DEMO_MODE` está desactivado por defecto. Sin él, el módulo no se carga y sus rutas dan `404`. Con él, `DemoModule` envuelve a `AppModule`.
 2. La demo se despliega **aparte**, con su propia base de datos.
-3. Con `DEMO_MODE` activo, la API no arranca si encuentra una empresa que no sea demo.
+3. Con `DEMO_MODE` activo, la API no arranca si encuentra una empresa que no sea demo, ni permite crearla.
 4. El cambio de usuario exige sesión demo, empresa demo y que el destino pertenezca a ella.
-5. Los usuarios demo no tienen contraseña: no pueden entrar por el acceso normal.
+5. Los usuarios demo no tienen contraseña y nadie puede ponérsela: el acceso normal y los enlaces de invitación están cerrados.
 6. El borrado usa una función de base de datos que solo admite empresas demo.
 7. Hay límites por IP al crear demos y límites menores de archivos (5 de 2 MB por solicitud).
 
+La sesión caduca con su empresa. Las siete tienen prueba en `test/demo.spec.ts`, junto con los tres recorridos de la guía.
+
+**Límite conocido:** el control por IP vive en memoria y depende de `TRUST_PROXY`, que se comprueba [tras desplegar](DEPLOYMENT.md#4-comprobar-la-ip-de-los-visitantes).
+
+### Guía
+
+La barra superior muestra quién eres, el paso siguiente y el botón para restaurar. Los textos están en `features/demo/scenarios.ts`; el avance sale del estado real de cada solicitud, así que la guía responde también si alguien se sale del recorrido.
+
 ## Frontend
 
+- **Datos:** `lib/api/hooks.ts` es la única puerta a la API. Rutas, cuerpos y respuestas se comprueban contra los tipos generados.
+- **Sesión caducada:** cualquier `401` vacía la sesión guardada y lleva a la entrada, que después devuelve a la página pedida. Lo que no se había guardado en un formulario se pierde.
 - **Estado del servidor:** TanStack Query, con claves por funcionalidad. Al cambiar de usuario o cerrar sesión se vacía la caché.
 - **Formularios:** React Hook Form con Zod. **Filtros y página:** en la URL.
 - **Estado global:** ninguno aparte de sesión y caché; no se añade librería.
@@ -235,22 +254,51 @@ Cada visitante obtiene una empresa ficticia nueva con datos de ejemplo. Entre vi
 | Dominio | Jest | Transiciones, elección de reglas, cálculos |
 | Integración API | Jest + PostgreSQL real | Permisos, aislamiento, transacciones, concurrencia |
 | Web y `shared` | Vitest | Formularios, campos personalizados, componentes con lógica |
-| Extremo a extremo | Playwright | Compra, gasto, devolución, exceso, demo |
+| Extremo a extremo | Playwright | Compra, gasto, devolución, rechazo, cancelación, exceso, demo, alta de una empresa; todas las pantallas en escritorio y móvil |
+
+Las pruebas de la API arrancan la aplicación completa y le hacen peticiones HTTP. Una de ellas recorre todas las rutas y falla si alguna no declara quién puede usarla.
 
 La base de datos no se simula: RLS, bloqueos y restricciones son justo lo que hay que probar.
 
 ## Infraestructura
 
 - `compose.yaml` levanta PostgreSQL en desarrollo. API y web se ejecutan en local para recargar rápido.
-- Imágenes de producción: una para la API y otra para el proxy con la SPA compilada.
+- La demo pública reparte la web en Vercel, la API en Render y PostgreSQL en Neon **[D-16]**. Los pasos están en [DEPLOYMENT.md](DEPLOYMENT.md). La API tiene imagen de Docker; la web son archivos estáticos.
+- Vercel añade las cabeceras de seguridad de `vercel.json`, entre ellas la política de contenido. `vite preview` lee ese archivo, así que las pruebas de extremo a extremo fallan si algo la incumple.
 - Las migraciones se ejecutan como paso separado del despliegue, no al arrancar la API.
-- `/health/live` y `/health/ready` para comprobaciones.
-- Swagger está desactivado en producción por defecto.
-- El proveedor de alojamiento está por decidir. **[D-11]**
+- `/health/live` dice si el proceso responde. `/health/ready`, además, si la base de datos contesta y si el usuario de la API respeta RLS: con uno que se lo salte, el despliegue no llega a publicarse.
+- `TRUST_PROXY` indica cuántos intermediarios hay delante, para distinguir a cada visitante por su IP.
+- Límites por IP y ruta: 300 peticiones por minuto en general, 10 en las que comprueban una contraseña o un enlace y 10 cada 10 minutos al crear demos.
+- Swagger solo está en desarrollo y en la demo.
+- Una sola instancia de la API, con disco persistente si hay empresas reales. **[D-11]**
 
 ## Coste de calcular los totales
 
-El disponible se suma en cada consulta en vez de guardarse. Con un índice que incluye el importe debería bastar: un presupuesto acumula pocos miles de movimientos al año. Los listados suman todos los presupuestos de la página en una sola consulta. Se mide en la fase 5; si no cumple el objetivo, se consultará antes de guardar totales.
+El disponible se suma en cada consulta en vez de guardarse. Un índice que incluye el importe basta, y los listados suman todos los presupuestos de la página en una sola consulta.
+
+Medido en local el 26-12-2026 con un único presupuesto de 95.000 movimientos y 100.000 solicitudes, muy por encima de los pocos miles al año que se esperan:
+
+| Consulta | Tiempo |
+| --- | --- |
+| Totales | 12 ms |
+| Pendiente de aprobar (5.000 solicitudes) | 3 ms |
+| Página de movimientos | 12 ms |
+| Desglose por mes y categoría | 206 ms |
+
+## Rendimiento de los listados
+
+Medido en local el 27-12-2026 a través de la API, con 100.000 solicitudes en una empresa, 223.000 pasos y 400.000 sucesos de auditoría. Mediana de cinco peticiones:
+
+| Petición | Tiempo |
+| --- | --- |
+| Lista de solicitudes | 50–125 ms según el perfil |
+| Buscar por texto | 80–250 ms |
+| Pendientes de decidir | 85–140 ms |
+| Presupuestos y su detalle | 10–25 ms |
+| Detalle e historial de una solicitud | 10–20 ms |
+| Auditoría | 41 ms |
+
+Los listados de quien no administra tardaban entre 400 y 900 ms hasta que se añadió un índice por persona asignada. La búsqueda recorre todas las solicitudes de la empresa: con muchas más harán falta índices de texto.
 
 ## Alternativas descartadas
 
