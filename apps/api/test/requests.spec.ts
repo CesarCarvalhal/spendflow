@@ -459,6 +459,14 @@ describe('attachments', () => {
     expect(body.attachments).toHaveLength(10);
   });
 
+  test('a file that the server has lost is not found', async () => {
+    const draft = await create();
+    const { body } = await upload(as.employee, draft.id);
+    await rm(join(uploads, a.tenantId), { recursive: true });
+    const reply = await as.employee.get(`/requests/${draft.id}/attachments/${body.id}`);
+    expect([reply.status, reply.body.code]).toEqual([404, 'NOT_FOUND']);
+  });
+
   test('cannot change once the request is sent', async () => {
     const draft = await create();
     const { body: file } = await upload(as.employee, draft.id);

@@ -46,6 +46,8 @@ Aprobadas el 26-12-2026 **[D-8]**:
 
 Con la fase 5 se añadió `recharts` **[D-15]**, la librería de gráficos de shadcn/ui. Solo se descarga al abrir el detalle de un presupuesto.
 
+Con la fase 8 se añadió `@playwright/test` (desarrollo), que pide el plan maestro.
+
 Con la fase 6 se añadió `@dnd-kit` (`core`, `sortable` y `utilities`), que pide el plan maestro, para ordenar campos, opciones, reglas y pasos con ratón, dedo o teclado. Solo se descarga en administración.
 
 shadcn/ui, que sí está en el plan, añade `radix-ui`, `lucide-react`, `class-variance-authority`, `cn`, `tw-animate-css`, `shadcn` (estilos) y la fuente Geist.
@@ -78,6 +80,7 @@ spendflow/
 │  │  │  └─ main.ts
 │  │  └─ test/                 # integración con PostgreSQL real
 │  └─ web/
+│     ├─ public/
 │     └─ src/
 │        ├─ app/               # rutas, proveedores, layout
 │        ├─ components/ui/     # shadcn/ui
@@ -200,7 +203,7 @@ Se usa el aislamiento por defecto de PostgreSQL con bloqueo de filas (`SELECT �
 - Suben y bajan **a través de la API**, que comprueba el acceso. Nunca hay URL públicas.
 - Se valida tamaño, tipo permitido y contenido real, no solo la extensión.
 - Se guardan con nombre generado y se descargan con `Content-Disposition: attachment` y `nosniff`.
-- `StorageService` guarda en el disco del servidor, en `UPLOADS_DIR`, que en producción debe ser un volumen persistente. Con más de una instancia de la API hará falta almacenamiento de objetos. **[D-11]**
+- `StorageService` guarda en el disco del servidor, en `UPLOADS_DIR`, que con empresas reales debe ser un volumen persistente. Si un archivo se pierde, su descarga responde `NOT_FOUND`. Con más de una instancia de la API hará falta almacenamiento de objetos. **[D-11]**
 - El archivo se escribe antes que su fila. Si la fila falla se borra; si también falla eso, queda un huérfano inofensivo que limpia una tarea manual.
 - No hay antivirus en la primera versión.
 
@@ -228,7 +231,7 @@ Cada visitante obtiene una empresa ficticia nueva con datos de ejemplo. Entre vi
 
 La sesión caduca con su empresa. Las siete tienen prueba en `test/demo.spec.ts`, junto con los tres recorridos de la guía.
 
-**Límite conocido:** el control por IP vive en memoria y detrás de un proxy hay que indicarle cuál es la IP real. Se configura al desplegar, en la fase 8.
+**Límite conocido:** el control por IP vive en memoria y depende de `TRUST_PROXY`, que se comprueba [tras desplegar](DEPLOYMENT.md#4-comprobar-la-ip-de-los-visitantes).
 
 ### Guía
 
@@ -251,7 +254,7 @@ La barra superior muestra quién eres, el paso siguiente y el botón para restau
 | Dominio | Jest | Transiciones, elección de reglas, cálculos |
 | Integración API | Jest + PostgreSQL real | Permisos, aislamiento, transacciones, concurrencia |
 | Web y `shared` | Vitest | Formularios, campos personalizados, componentes con lógica |
-| Extremo a extremo | Playwright | Compra, gasto, devolución, exceso, demo |
+| Extremo a extremo | Playwright | Compra, gasto, devolución, rechazo, cancelación, exceso, demo, alta de una empresa; todas las pantallas en escritorio y móvil |
 
 Las pruebas de la API arrancan la aplicación completa y le hacen peticiones HTTP. Una de ellas recorre todas las rutas y falla si alguna no declara quién puede usarla.
 
@@ -260,11 +263,14 @@ La base de datos no se simula: RLS, bloqueos y restricciones son justo lo que ha
 ## Infraestructura
 
 - `compose.yaml` levanta PostgreSQL en desarrollo. API y web se ejecutan en local para recargar rápido.
-- Imágenes de producción: una para la API y otra para el proxy con la SPA compilada.
+- La demo pública reparte la web en Vercel, la API en Render y PostgreSQL en Neon **[D-16]**. Los pasos están en [DEPLOYMENT.md](DEPLOYMENT.md). La API tiene imagen de Docker; la web son archivos estáticos.
+- Vercel añade las cabeceras de seguridad de `vercel.json`, entre ellas la política de contenido. `vite preview` lee ese archivo, así que las pruebas de extremo a extremo fallan si algo la incumple.
 - Las migraciones se ejecutan como paso separado del despliegue, no al arrancar la API.
-- `/health/live` y `/health/ready` para comprobaciones.
-- Swagger está desactivado en producción por defecto.
-- Una sola instancia de la API con disco persistente. El proveedor se elige en la fase 8. **[D-11]**
+- `/health/live` dice si el proceso responde. `/health/ready`, además, si la base de datos contesta y si el usuario de la API respeta RLS: con uno que se lo salte, el despliegue no llega a publicarse.
+- `TRUST_PROXY` indica cuántos intermediarios hay delante, para distinguir a cada visitante por su IP.
+- Límites por IP y ruta: 300 peticiones por minuto en general, 10 en las que comprueban una contraseña o un enlace y 10 cada 10 minutos al crear demos.
+- Swagger solo está en desarrollo y en la demo.
+- Una sola instancia de la API, con disco persistente si hay empresas reales. **[D-11]**
 
 ## Coste de calcular los totales
 
@@ -278,6 +284,21 @@ Medido en local el 26-12-2026 con un único presupuesto de 95.000 movimientos y 
 | Pendiente de aprobar (5.000 solicitudes) | 3 ms |
 | Página de movimientos | 12 ms |
 | Desglose por mes y categoría | 206 ms |
+
+## Rendimiento de los listados
+
+Medido en local el 27-12-2026 a través de la API, con 100.000 solicitudes en una empresa, 223.000 pasos y 400.000 sucesos de auditoría. Mediana de cinco peticiones:
+
+| Petición | Tiempo |
+| --- | --- |
+| Lista de solicitudes | 50–125 ms según el perfil |
+| Buscar por texto | 80–250 ms |
+| Pendientes de decidir | 85–140 ms |
+| Presupuestos y su detalle | 10–25 ms |
+| Detalle e historial de una solicitud | 10–20 ms |
+| Auditoría | 41 ms |
+
+Los listados de quien no administra tardaban entre 400 y 900 ms hasta que se añadió un índice por persona asignada. La búsqueda recorre todas las solicitudes de la empresa: con muchas más harán falta índices de texto.
 
 ## Alternativas descartadas
 

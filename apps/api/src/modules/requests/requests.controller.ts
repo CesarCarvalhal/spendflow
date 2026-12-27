@@ -212,9 +212,7 @@ export class RequestsController {
   /** Always as a download: a document must never run inside the page. */
   @Get(':id/attachments/:attachmentId')
   @Authenticated()
-  @Header('X-Content-Type-Options', 'nosniff')
   @Header('Content-Security-Policy', "default-src 'none'; sandbox")
-  @Header('Cache-Control', 'private, no-store')
   @ApiProduces('application/pdf', 'image/jpeg', 'image/png', 'image/webp')
   @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
   async download(

@@ -84,7 +84,12 @@ export class AttachmentsService {
       }),
     );
     if (!attachment) throw notFound();
-    return { attachment, content: await this.storage.read(attachment.storageKey) };
+    const content = await this.storage.read(attachment.storageKey);
+    if (!content) {
+      this.logger.warn({ message: 'Missing file', storageKey: attachment.storageKey });
+      throw notFound();
+    }
+    return { attachment, content };
   }
 
   async remove(user: Principal, requestId: string, id: string): Promise<void> {

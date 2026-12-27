@@ -337,4 +337,4 @@ RLS, privilegios, restricciones `CHECK` y de exclusión, índices parciales y la
 
 - Pertenencias, equipos, categorías y formularios se desactivan o archivan.
 - Solicitudes, movimientos y auditoría no se borran.
-- Los plazos de conservación y el tratamiento de datos personales están por decidir. **[D-12]**
+- Los datos personales se conservan mientras exista la empresa: no hay borrado automático. Antes de usarlo con empresas reales hay que decidir los plazos con asesoría legal. **[D-12]** La demo se borra entera a las 24 horas.

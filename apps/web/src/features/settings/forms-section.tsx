@@ -52,7 +52,7 @@ export function FormsSection() {
                   <Button asChild variant="ghost" size="sm">
                     <Link
                       to={`/settings/forms/${form.id}`}
-                      aria-label={`Editar los campos de ${form.name}`}
+                      aria-label={`Editar campos de ${form.name}`}
                     >
                       Editar campos
                     </Link>

@@ -84,6 +84,7 @@ export function Notifications() {
       </PopoverTrigger>
       <PopoverContent
         align="end"
+        aria-label="Avisos"
         collisionPadding={16}
         className="w-[min(22rem,calc(100vw-2rem))] gap-0 p-0"
       >

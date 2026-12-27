@@ -106,7 +106,13 @@ function Commitments({ budgetId }: { budgetId: string }) {
                   </li>
                 ))}
               </ul>
-              <Pagination page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} />
+              <Pagination
+                page={page}
+                pageSize={PAGE_SIZE}
+                total={total}
+                onChange={setPage}
+                label="Páginas de compras abiertas"
+              />
             </>
           )
         }
@@ -146,7 +152,13 @@ function Entries({ budgetId }: { budgetId: string }) {
                   </li>
                 ))}
               </ul>
-              <Pagination page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} />
+              <Pagination
+                page={page}
+                pageSize={PAGE_SIZE}
+                total={total}
+                onChange={setPage}
+                label="Páginas de movimientos"
+              />
             </>
           )
         }

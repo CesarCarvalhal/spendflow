@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { createBrowserRouter, Outlet } from 'react-router';
-import { ErrorState } from '@/components/shared/states';
+import { ErrorState, StartingUp } from '@/components/shared/states';
 import { InvitePage } from '@/features/auth/invite-page';
 import { OverviewPage } from '@/features/overview/overview-page';
 import { PendingPage } from '@/features/requests/pending-page';
@@ -18,7 +18,7 @@ const errorElement = <ErrorState onRetry={() => window.location.reload()} />;
 export const router = createBrowserRouter([
   {
     element: (
-      <Suspense>
+      <Suspense fallback={<StartingUp />}>
         <Outlet />
       </Suspense>
     ),

@@ -103,7 +103,15 @@ Limitaciones: el editor no guarda borradores ni muestra versiones anteriores, qu
 
 ## Fase 8 · Calidad, seguridad y publicación
 
-- Recorridos con Playwright, accesibilidad, rendimiento con 100.000 solicitudes, imágenes Docker, copias de seguridad, despliegue y material de portfolio.
+**Estado (27-12-2026):** preparada y probada en local. **Falta publicar**: crear las cuentas y desplegar, con los pasos de [DEPLOYMENT.md](DEPLOYMENT.md).
+
+- Recorridos con Playwright contra las versiones de producción, en escritorio y móvil.
+- Accesibilidad revisada con axe en todas las pantallas.
+- Rendimiento medido con [100.000 solicitudes](ARCHITECTURE.md#rendimiento-de-los-listados).
+- Límites por IP, cabeceras de seguridad y comprobación de que la API no puede saltarse RLS.
+- Imagen de la API, probada con los recursos del plan gratuito, y copia de seguridad ensayada.
+
+Limitaciones: nada se ha probado aún en los servicios reales; la búsqueda distingue acentos; axe no sustituye a una prueba con lector de pantalla.
 
 **Hecho cuando:** no quedan errores críticos ni flujos principales sin probar.
 
@@ -133,11 +141,7 @@ Correos, delegaciones, exportación, anulación de gastos, SSO, varias divisas, 
 
 ## Decisiones pendientes
 
-Hay una propuesta para cada una. La columna «Antes de» indica cuándo hace falta la respuesta.
-
-| ID | Decisión | Propuesta | Si se cambia después | Antes de |
-| --- | --- | --- | --- | --- |
-| D-12 | ¿Cuánto se conservan los datos personales? | Consultarlo con asesoría legal | Medio | Fase 8 |
+Ninguna.
 
 ## Decisiones aceptadas
 
@@ -153,10 +157,12 @@ Hay una propuesta para cada una. La columna «Antes de» indica cuándo hace fal
 | D-8 | Se aprueban las [dependencias extra](ARCHITECTURE.md#dependencias-fuera-del-stack-indicado) | 26-12-2026 |
 | D-9 | Una persona puede pertenecer a varias empresas | 26-12-2026 |
 | D-10 | `class-validator` en la API y Zod en el frontend y los campos personalizados | 26-12-2026 |
-| D-11 | Adjuntos en el disco del servidor y una sola instancia de la API; el proveedor se elige en la fase 8 | 26-12-2026 |
+| D-11 | Adjuntos en el disco del servidor y una sola instancia de la API | 26-12-2026 |
+| D-12 | Los datos personales se conservan mientras exista la empresa. Los plazos se consultan con asesoría legal antes de usarlo con empresas reales | 27-12-2026 |
 | D-13 | Nadie decide sobre su propia solicitud, tampoco un administrador | 26-12-2026 |
 | D-14 | Prisma 7.10, con versión fijada ([motivo](ARCHITECTURE.md#versiones)) | 26-12-2026 |
 | D-15 | Recharts para los gráficos, cargado solo en presupuestos | 26-12-2026 |
+| D-16 | Demo pública en Vercel, Render y Neon, con sus planes gratuitos | 27-12-2026 |
 
 ## Riesgos
 
@@ -174,7 +180,8 @@ Hay una propuesta para cada una. La columna «Antes de» indica cuándo hace fal
 | Empresa sin quien pueda aprobar | Medio | Aviso al configurar; el administrador puede intervenir |
 | Migraciones que eliminan SQL manual | Medio | Revisión y prueba que comprueba RLS en todas las tablas |
 | Jest en ESM depende de una opción experimental de Node | Bajo | Funciona hoy; si se rompe, proponer Vitest también en la API |
-| Tras un proxy, todas las peticiones parecen venir de la misma IP y comparten el límite de intentos | Alto | Configurar `trust proxy` según el alojamiento, en la fase 8 |
+| Tras un proxy, todas las peticiones parecen venir de la misma IP y comparten el límite de intentos | Alto | `TRUST_PROXY`, que se comprueba [tras desplegar](DEPLOYMENT.md#4-comprobar-la-ip-de-los-visitantes) |
+| Alguien llena la base de datos gratuita creando demos | Bajo | Límite por IP y borrado de las caducadas al crear otra |
 | Prisma lanza en paralelo las consultas de un `include` sobre una conexión y `pg` avisa de que dejará de admitirlo en su versión 9 | Bajo | Hoy funciona: `pg` las pone en cola. No subir a `pg` 9 sin que Prisma lo corrija |
 | Prisma 7 deja de ser la versión principal | Medio | Acceso a datos concentrado en servicios; soporte hasta junio de 2028 |
 | Constructor de formularios crece sin límite | Medio | Tipos cerrados y una sola condición por campo |

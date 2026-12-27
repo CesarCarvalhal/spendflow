@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { GrantablePermission, Role } from '@spendflow/shared';
@@ -17,7 +17,7 @@ export const PASSWORD = 'a-long-test-password';
 const passwordHash = hashPassword(PASSWORD);
 
 export interface TestApp {
-  app: INestApplication;
+  app: NestExpressApplication;
   url: string;
   db: TenantDb;
 }
@@ -25,6 +25,7 @@ export interface TestApp {
 interface StartOptions {
   rateLimit?: boolean;
   demo?: boolean;
+  env?: NodeJS.ProcessEnv;
   /** The test database is full of real companies, so the demo would refuse to start. */
   checkDatabase?: boolean;
 }
@@ -33,15 +34,16 @@ interface StartOptions {
 export async function startApp({
   rateLimit = false,
   demo = false,
+  env = {},
   checkDatabase = false,
 }: StartOptions = {}): Promise<TestApp> {
   const builder = Test.createTestingModule({ imports: [demo ? DemoModule : AppModule] });
-  if (demo) {
-    builder.overrideProvider(Env).useValue(loadEnv({ ...process.env, DEMO_MODE: 'true' }));
-    if (!checkDatabase) builder.overrideProvider(DemoDatabaseCheck).useValue({});
-  }
-  if (!rateLimit) builder.overrideGuard(ThrottlerGuard).useValue({ canActivate: () => true });
-  const app = (await builder.compile()).createNestApplication();
+  builder
+    .overrideProvider(Env)
+    .useValue(loadEnv({ ...process.env, DEMO_MODE: String(demo), ...env }));
+  if (demo && !checkDatabase) builder.overrideProvider(DemoDatabaseCheck).useValue({});
+  if (!rateLimit) builder.overrideProvider(ThrottlerGuard).useValue({ canActivate: () => true });
+  const app = (await builder.compile()).createNestApplication<NestExpressApplication>();
   configureApp(app);
   try {
     await app.listen(0, '127.0.0.1');

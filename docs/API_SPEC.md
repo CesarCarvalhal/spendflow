@@ -42,7 +42,7 @@ En validación, `errors` contiene elementos como `{ "path": "email", "code": "is
 | 403 | `NOT_IN_DEMO` | Contraseñas y enlaces de acceso, que en la demo no existen |
 | 403 | `SELF_APPROVAL_FORBIDDEN` | Decide sobre su propia solicitud |
 | 403 | `DUPLICATE_APPROVER` | Ya decidió otro paso de la ronda |
-| 404 | `NOT_FOUND` | No existe o no es visible |
+| 404 | `NOT_FOUND` | No existe o no es visible, o el servidor ha perdido el archivo |
 | 409 | `VERSION_CONFLICT` | La solicitud, el formulario o la lista de reglas cambió |
 | 409 | `INVALID_TRANSITION` | El estado no admite la acción |
 | 409 | `FORM_OUTDATED` | Hay una versión nueva del formulario |
@@ -60,7 +60,7 @@ En validación, `errors` contiene elementos como `{ "path": "email", "code": "is
 | 410 | `TOKEN_EXPIRED` | Enlace caducado o usado |
 | 413 | `FILE_TOO_LARGE` | |
 | 415 | `UNSUPPORTED_FILE_TYPE` | |
-| 429 | `RATE_LIMITED` | |
+| 429 | `RATE_LIMITED` | Demasiadas peticiones desde la misma IP a la misma ruta |
 | 500 | `INTERNAL_ERROR` | |
 
 ## Autenticación

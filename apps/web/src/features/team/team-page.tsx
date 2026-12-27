@@ -53,7 +53,7 @@ export function TeamPage() {
                   flush
                   action={
                     <Button asChild variant="ghost" size="sm">
-                      <Link to={`/team/${team.id}`} aria-label={`Ver el equipo ${team.name}`}>
+                      <Link to={`/team/${team.id}`} aria-label={`Ver equipo ${team.name}`}>
                         Ver equipo
                       </Link>
                     </Button>

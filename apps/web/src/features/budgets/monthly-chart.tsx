@@ -20,7 +20,12 @@ function MonthTooltip({ active, payload }: { active?: boolean; payload?: readonl
 export default function MonthlyChart({ points }: { points: MonthPoint[] }) {
   return (
     <ResponsiveContainer width="100%" height={240}>
-      <BarChart data={points} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
+      <BarChart
+        data={points}
+        margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
+        // It is hidden from screen readers, so it must not take the focus either.
+        accessibilityLayer={false}
+      >
         <CartesianGrid vertical={false} stroke="var(--border)" />
         <XAxis
           dataKey="month"

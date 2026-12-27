@@ -7,7 +7,11 @@ import { PrismaClient } from '../generated/prisma/client.js';
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor(env: Env) {
-    super({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
+    super({
+      adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
+      // The defaults (2 and 5 s) are too short when a small server or a sleeping database wakes up.
+      transactionOptions: { maxWait: 10_000, timeout: 30_000 },
+    });
   }
 
   async onModuleDestroy(): Promise<void> {

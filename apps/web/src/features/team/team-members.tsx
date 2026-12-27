@@ -31,7 +31,7 @@ export function TeamMembers({ team }: { team: Team }) {
                 size="sm"
                 disabled={setMember.isPending}
                 aria-label={
-                  isManager ? `${name} deja de ser responsable` : `Hacer responsable a ${name}`
+                  isManager ? `Quitar responsable: ${name}` : `Hacer responsable a ${name}`
                 }
                 onClick={() => change(id, !isManager)}
               >

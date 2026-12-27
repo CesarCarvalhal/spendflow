@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
-import { LoadingRows } from '@/components/shared/states';
+import { LoadingRows, StartingUp } from '@/components/shared/states';
 import { useConfig, useOptionalSession } from '@/lib/api/hooks';
 import { Header } from './header';
 import { SidebarContent } from './sidebar';
@@ -61,7 +61,7 @@ function Shell() {
 
 export function AppLayout() {
   return (
-    <Suspense fallback={<LoadingRows rows={6} />}>
+    <Suspense fallback={<StartingUp />}>
       <Shell />
     </Suspense>
   );

@@ -6,16 +6,19 @@ export function Pagination({
   pageSize,
   total,
   onChange,
+  label = 'Paginación',
 }: {
   page: number;
   pageSize: number;
   total: number;
   onChange: (page: number) => void;
+  /** Needed when a page has more than one. */
+  label?: string;
 }) {
   const pages = Math.ceil(total / pageSize);
   return (
     <nav
-      aria-label="Paginación"
+      aria-label={label}
       className="flex items-center justify-between gap-3 border-t px-5 py-3 text-sm text-muted-foreground"
     >
       <span className="tabular-nums">

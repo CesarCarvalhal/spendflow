@@ -24,6 +24,16 @@ export class Env {
   @IsUrl({ protocols: ['https', 'http'], require_protocol: true, require_tld: false })
   APP_URL!: string;
 
+  /**
+   * How many proxies stand in front, to tell visitors apart by address. Too many would let anyone
+   * fake theirs and skip the rate limits.
+   */
+  @Transform(({ value }) => Number(value))
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  TRUST_PROXY = 0;
+
   /** Folder for attachments. In production it must be on a persistent disk. */
   @IsNotEmpty()
   UPLOADS_DIR!: string;

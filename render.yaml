@@ -1,0 +1,25 @@
+# API of the public demo. The web is on Vercel (vercel.json). Steps in docs/DEPLOYMENT.md.
+services:
+  - type: web
+    name: spendflow-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    # Not ready if the database is missing or its role skips the isolation between companies.
+    healthCheckPath: /health/ready
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PORT
+        value: '3000'
+      - key: DEMO_MODE
+        value: 'true'
+      # Vercel and Render. To check it, see docs/DEPLOYMENT.md.
+      - key: TRUST_PROXY
+        value: '2'
+      # Written by hand in Render: they never go in the repository.
+      - key: APP_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false

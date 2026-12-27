@@ -1,16 +1,6 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Header,
-  HttpCode,
-  Post,
-  Res,
-  StreamableFile,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Res, StreamableFile } from '@nestjs/common';
 import { ApiNoContentResponse, ApiOkResponse, ApiProduces, ApiTags } from '@nestjs/swagger';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { Authenticated, Public } from '../auth/access.js';
 import { CurrentUser, type Principal } from '../auth/principal.js';
@@ -39,7 +29,6 @@ export class DemoController {
 
   @Post('sessions')
   @Public()
-  @UseGuards(ThrottlerGuard)
   @Throttle(CREATION_LIMIT)
   @HttpCode(204)
   @ApiNoContentResponse()
@@ -68,7 +57,6 @@ export class DemoController {
 
   @Post('reset')
   @Authenticated()
-  @UseGuards(ThrottlerGuard)
   @Throttle(CREATION_LIMIT)
   @HttpCode(204)
   @ApiNoContentResponse()
@@ -82,7 +70,6 @@ export class DemoController {
   /** What the returned expense is missing, for visitors without a PDF at hand. */
   @Get('sample-invoice')
   @Authenticated()
-  @Header('X-Content-Type-Options', 'nosniff')
   @ApiProduces('application/pdf')
   @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
   getSampleInvoice(): StreamableFile {

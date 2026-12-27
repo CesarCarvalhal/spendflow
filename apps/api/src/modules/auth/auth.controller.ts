@@ -1,6 +1,6 @@
-import { Body, Controller, Get, HttpCode, Post, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
 import { ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { Authenticated, Public } from './access.js';
 import {
@@ -17,6 +17,9 @@ import { CurrentUser, type Principal } from './principal.js';
 import { SessionCookie } from './session-cookie.js';
 import { SessionsService } from './sessions.service.js';
 
+/** Slows down guessing passwords and links. */
+const PASSWORD_LIMIT = { default: { ttl: 60_000, limit: 10 } };
+
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
@@ -28,7 +31,7 @@ export class AuthController {
 
   @Post('login')
   @Public()
-  @UseGuards(ThrottlerGuard)
+  @Throttle(PASSWORD_LIMIT)
   @HttpCode(204)
   @ApiNoContentResponse()
   async login(
@@ -71,7 +74,7 @@ export class AuthController {
 
   @Post('change-password')
   @Authenticated()
-  @UseGuards(ThrottlerGuard)
+  @Throttle(PASSWORD_LIMIT)
   @HttpCode(204)
   @ApiNoContentResponse()
   changePassword(@CurrentUser() user: Principal, @Body() body: ChangePasswordDto): Promise<void> {
@@ -80,7 +83,7 @@ export class AuthController {
 
   @Post('credential-tokens/verify')
   @Public()
-  @UseGuards(ThrottlerGuard)
+  @Throttle(PASSWORD_LIMIT)
   @HttpCode(200)
   @ApiOkResponse({ type: CredentialTokenDto })
   verifyToken(@Body() { token }: VerifyTokenDto): Promise<CredentialTokenDto> {
@@ -89,7 +92,7 @@ export class AuthController {
 
   @Post('credential-tokens/accept')
   @Public()
-  @UseGuards(ThrottlerGuard)
+  @Throttle(PASSWORD_LIMIT)
   @HttpCode(204)
   @ApiNoContentResponse()
   async acceptToken(

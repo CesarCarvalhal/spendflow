@@ -22,8 +22,14 @@ export class StorageService {
     return key;
   }
 
-  read(key: string): Promise<Buffer> {
-    return readFile(this.pathOf(key));
+  /** `null` if the file is gone, as happens when the disk of the server is not persistent. */
+  async read(key: string): Promise<Buffer | null> {
+    try {
+      return await readFile(this.pathOf(key));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw error;
+    }
   }
 
   async remove(key: string): Promise<void> {

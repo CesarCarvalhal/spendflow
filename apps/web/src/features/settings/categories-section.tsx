@@ -69,7 +69,7 @@ export function CategoriesSection() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={`Cambiar el nombre de ${category.name}`}
+                    aria-label={`Renombrar ${category.name}`}
                     onClick={() => setOpen({ category, action: 'save' })}
                   >
                     Renombrar

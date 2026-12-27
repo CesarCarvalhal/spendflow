@@ -1,6 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { CircleAlert, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -62,6 +62,24 @@ export function LoadingRows({ rows = 4 }: { rows?: number }) {
       {Array.from({ length: rows }, (_, index) => (
         <Skeleton key={index} className="h-9 w-full" />
       ))}
+    </div>
+  );
+}
+
+/** The first answer of the server. A free one sleeps without visits and takes a while to wake up. */
+export function StartingUp() {
+  const [isSlow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 3000);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div className="mx-auto max-w-sm px-4 pt-[20vh]">
+      <title>SpendFlow</title>
+      <LoadingRows />
+      <p role="status" className="text-center text-sm text-pretty text-muted-foreground">
+        {isSlow && 'El servidor se está despertando. Puede tardar hasta un minuto.'}
+      </p>
     </div>
   );
 }
